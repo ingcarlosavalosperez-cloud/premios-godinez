@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Premios Godínez · v1.4</title>
+<!-- Premios Godínez — Frontend v1.4
+     v1.4: el admin libera una categoría a la vez; el votante solo ve la categoría abierta.
+           Encabezado compacto para que la categoría quede a la vista.
+     API_URL vacío = MODO DEMO (todo se guarda solo en este navegador, PIN 1234, clave admin "demo").
+     Panel de administrador: agrega #admin al final de la URL.
+     Requiere Code.gs v1.3 o superior. -->
+<style>
+:root{--bg:#14110d;--card:#211c15;--line:#3a3126;--gold:#f2c14e;--gold2:#c9962b;--txt:#f5efe4;--mut:#a89b86;--ok:#5cc98a;--bad:#e46b5b}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);-webkit-tap-highlight-color:transparent}
+/* Encabezado compacto */
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 12px 8px}
+.top-row{display:flex;align-items:center;justify-content:space-between;gap:8px;max-width:720px;margin:0 auto}
+.logo{font-size:17px;font-weight:800;color:var(--gold);white-space:nowrap}
+.tabs{display:flex;gap:4px}
+.tabs button{background:transparent;border:1px solid var(--line);color:var(--mut);padding:6px 9px;border-radius:8px;font-size:13px;font-weight:600}
+.tabs button.on{background:var(--gold);color:#1a1408;border-color:var(--gold)}
+.demo{font-size:10px;color:#1a1408;background:var(--mut);border-radius:6px;padding:1px 5px;margin-left:4px;vertical-align:middle}
+main{max-width:720px;margin:0 auto;padding:8px 12px 60px}
+h2{margin:0 0 6px;font-size:19px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.card.done{border-color:var(--ok)}
+.card.warn{border-color:var(--bad);color:#ffd2cb}
+.center{text-align:center}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.mut{color:var(--mut)}.sm{font-size:13px}
+.btn{background:var(--gold);color:#1a1408;border:0;border-radius:10px;padding:12px 16px;font-weight:700;font-size:15px;cursor:pointer}
+.btn.sec{background:transparent;color:var(--gold);border:1px solid var(--gold2)}
+.btn.sm{padding:7px 10px;font-size:13px}
+.btn.full{width:100%}
+.btn:disabled{opacity:.45}
+.lnk{background:none;border:0;color:var(--gold);font-size:13px;text-decoration:underline;padding:4px}
+select,input,textarea{font-family:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#16120d;color:var(--txt);font-size:16px;margin-top:10px}
+textarea{font-size:13px;min-height:160px}
+.bar{height:10px;background:#2c251c;border-radius:6px;overflow:hidden;margin-top:10px}
+.bar>i{display:block;height:100%;background:var(--gold);transition:width .4s}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:#2c251c;border-radius:20px;padding:6px 11px;font-size:14px}
+.chip.ok{background:#1d3327;color:#bff0d3}
+.chip b{color:var(--gold);margin-left:4px}
+.big{font-size:44px;font-weight:800;color:var(--gold);line-height:1}
+.tag{font-size:12px;padding:3px 8px;border-radius:12px;background:#2c251c;color:var(--mut);white-space:nowrap}
+.tag.alt{background:#3b2f12;color:var(--gold)}
+.tag.bad{background:#3d1d18;color:#ffb3a8}
+.rk{display:flex;justify-content:space-between;font-size:14px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.rk.win{color:var(--gold);font-weight:700}
+.rk s{color:var(--mut)}
+.win-line{font-size:18px;margin:8px 0}
+.hint{background:#2c251c;border-radius:10px;padding:10px;font-size:13px;color:var(--mut);margin-top:12px}
+/* Votante */
+.me{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mut);padding:2px 2px 0}
+.me b{color:var(--txt)}
+.paso{padding:16px}
+.paso-n{font-size:12px;letter-spacing:1.5px;color:var(--mut)}
+.paso-t{font-size:25px;font-weight:800;color:var(--gold);margin:4px 0 2px;line-height:1.15}
+.paso-d{font-size:15px;color:#d8cdb9;font-style:italic;margin-top:2px}
+.opts{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.opt{text-align:left;background:#16120d;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:13px 14px;font-size:16px;display:flex;justify-content:space-between}
+.opt.sel{border-color:var(--gold);background:#3b2f12;color:var(--gold);font-weight:700}
+.opt.guardando{opacity:.6}
+.voto-ok{font-size:22px;margin:16px 0 6px}
+.voto-ok b{color:var(--gold)}
+.espera{font-size:46px;animation:lat 1.6s ease-in-out infinite}
+@keyframes lat{50%{transform:scale(1.15)}}
+.nueva{animation:brillo 1s ease 2}
+@keyframes brillo{50%{box-shadow:0 0 0 4px var(--gold)}}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#000;color:#fff;padding:12px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:99;max-width:90vw;text-align:center}
+#toast.on{opacity:.95}
+footer{text-align:center;color:#5f5546;font-size:12px;padding:20px}
+/* Admin */
+.ctrl-act{font-size:20px;font-weight:800;color:var(--gold);margin:4px 0}
+/* Editor */
+.ed-cat{border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:10px}
+.ed-cat .row{gap:6px}
+.ed-cat input{margin-top:0;flex:1}
+.ed-cat textarea{min-height:56px;font-size:14px;margin-top:8px}
+.ed-n{color:var(--gold);font-weight:800;width:20px}
+.ib{background:#2c251c;border:0;color:var(--txt);border-radius:8px;width:34px;height:40px;font-size:15px;flex:none}
+.ib.x{color:#ffb3a8}
+details>summary{cursor:pointer;font-size:16px;padding:2px 0}
+/* Ceremonia */
+#cer{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:50;background:radial-gradient(circle at 50% 35%,#3a2c10 0,#14110d 65%);overflow:hidden}
+#cer-n{color:var(--mut);letter-spacing:2px;text-transform:uppercase;font-size:14px}
+#cer-cat{font-size:clamp(30px,7vw,64px);color:var(--gold);font-weight:800;margin:12px 0 6px}
+#cer-desc{color:var(--mut);font-size:clamp(16px,3vw,24px);max-width:800px}
+#cer-win{font-size:clamp(36px,9vw,92px);font-weight:900;margin:34px 0;min-height:1.2em;transform:scale(.6);opacity:0;transition:all .5s cubic-bezier(.2,1.6,.4,1)}
+#cer-win.show{transform:scale(1);opacity:1}
+#cer-win.drum{opacity:1;transform:scale(1);color:var(--mut);font-size:clamp(28px,6vw,56px)}
+#cer .ctr{display:flex;gap:10px;margin-top:18px}
+#cer-mid{min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;max-width:900px}
+.cer-big{font-size:clamp(54px,12vw,120px);font-weight:900;color:var(--txt);line-height:1}
+.cer-sub{font-size:clamp(18px,3vw,28px);color:var(--mut);margin-top:6px}
+.cer-bar{width:min(600px,80vw);height:14px;margin:16px auto 0}
+.cer-faltan{margin-top:16px;color:var(--mut);font-size:clamp(13px,1.8vw,18px);max-height:22vh;overflow:auto;max-width:900px}
+.cer-emp{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px}
+.cer-lista{text-align:left;font-size:clamp(15px,2.2vw,22px);max-height:55vh;overflow:auto;width:min(700px,90vw)}
+.cer-lista div{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid var(--line)}
+.cer-lista b{color:var(--gold)}
+#cer-main{font-size:18px;padding:14px 22px}
+#cer .x{position:absolute;top:14px;right:14px}
+.conf{position:absolute;top:-30px;font-size:26px;animation:caer linear forwards;pointer-events:none}
+@keyframes caer{to{transform:translateY(110vh) rotate(540deg)}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="top-row">
+    <div class="logo">🏆 Premios Godínez<span class="demo" id="demo" style="display:none">DEMO</span></div>
+    <div class="tabs">
+      <button data-tab="votar" class="on">Votar</button>
+      <button data-tab="faltan">¿Quién falta?</button>
+      <button data-tab="admin" id="tab-admin" style="display:none">⚙️</button>
+    </div>
+  </div>
+</div>
+<main>
+  <section id="v-votar"><div class="card center mut">Cargando…</div></section>
+  <section id="v-faltan" style="display:none"></section>
+  <section id="v-admin" style="display:none"></section>
+</main>
+<footer>Premios Godínez · v1.4</footer>
+
+<div id="cer">
+  <button class="btn sec sm x" id="cer-x">✕ Salir</button>
+  <div id="cer-n"></div>
+  <div id="cer-cat"></div>
+  <div id="cer-desc"></div>
+  <div id="cer-mid"></div>
+  <div class="ctr"><button class="btn" id="cer-main"></button></div>
+</div>
+<div id="toast"></div>
+
+<script>
+/* ================== CONFIGURACIÓN ================== */
+var VERSION = '1.4';
+var API_URL = 'https://script.google.com/macros/s/AKfycby5hK-1MSAYzsil9U0decfroovag3-W7SGq-V8Qv40JfLqPJKgqWtyRBIhwJ341yXF2/exec'; // ← pega aquí la URL de tu Apps Script (termina en /exec). Vacío = modo demo.
+var POLL_VOTANTE = 6000;  // cada cuánto revisa el celular si ya se liberó otra categoría
+var POLL_PANEL = 8000;    // "¿Quién falta?" y panel admin
+
+/* ================== UTILIDADES ================== */
+var S = { init: null, sesion: null, misVotos: {}, cambiando: false, votando: false,
+          admin: null, prog: null, adminKey: '', tab: 'votar', timer: null, poll: null };
+
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function store(k, v) {
+  try {
+    if (v === undefined) return JSON.parse(localStorage.getItem(k));
+    if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v));
+  } catch (e) { return null; }
+}
+function toast(msg) {
+  var t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('on'); }, 2600);
+}
+function nombre(id) {
+  var p = S.init && S.init.personas.filter(function (x) { return x.id === id; })[0];
+  return p ? p.nombre : '(?)';
+}
+function byNombre(a, b) { return a.nombre.localeCompare(b.nombre, 'es'); }
+function idxCat(id) {
+  var cs = S.init ? S.init.categorias : [];
+  for (var i = 0; i < cs.length; i++) if (cs[i].id === id) return i;
+  return -1;
+}
+function sinAcentos(s) { return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+
+function api(action, data) {
+  var body = Object.assign({ action: action }, data || {});
+  if (!API_URL) return new Promise(function (res) { res(Demo.handle(action, body)); });
+  return fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(body)
+  }).then(function (r) { return r.json(); })
+    .then(function (j) { if (j && j.error) throw new Error(j.error); return j; });
+}
+
+/* ================== REGLA DE GANADORES ==================
+   Se recorre en el ORDEN de las categorías. En cada una gana el más votado
+   que todavía NO haya ganado antes. Si todos los votados ya ganaron,
+   se queda el 1er lugar. Un ganador forzado por el admin cuenta como ganado.
+   Un ganador YA REVELADO queda congelado: no cambia aunque cambien los votos. */
+function calcular(cats, conteo, overrides, revelados) {
+  var ganados = {};
+  return cats.map(function (c) {
+    var t = conteo[c.id] || {};
+    var ranking = Object.keys(t).map(function (id) {
+      return { id: id, votos: t[id], yaGano: ganados[id] || null };
+    }).sort(function (a, b) { return b.votos - a.votos || nombre(a.id).localeCompare(nombre(b.id), 'es'); });
+    var r = { cat: c, ranking: ranking, ganador: null, motivo: '', empate: false, empatados: [], override: false, saltado: false };
+    var ov = overrides && overrides[c.id];
+    if (revelados && Object.prototype.hasOwnProperty.call(revelados, c.id)) {
+      r.ganador = revelados[c.id] || null; r.revelado = true; r.motivo = '🔒 Revelado';
+    } else if (ov) {
+      r.ganador = ov; r.override = true; r.motivo = 'Elegido manualmente';
+    } else if (!ranking.length) {
+      r.motivo = 'Sin votos';
+    } else {
+      var eleg = ranking.filter(function (x) { return !x.yaGano; });
+      if (eleg.length) {
+        var top = eleg[0];
+        r.ganador = top.id;
+        r.empatados = eleg.filter(function (x) { return x.votos === top.votos; }).map(function (x) { return x.id; });
+        r.empate = r.empatados.length > 1;
+        var pos = ranking.indexOf(top) + 1;
+        r.saltado = pos > 1;
+        r.motivo = pos === 1 ? '1er lugar' : 'Sube el ' + pos + 'º lugar';
+      } else {
+        r.ganador = ranking[0].id;
+        r.motivo = 'Todos los votados ya ganaron: se queda el 1º';
+      }
+    }
+    if (r.ganador && !ganados[r.ganador]) ganados[r.ganador] = c.nombre;
+    r.votosGanador = t[r.ganador] || 0;
+    return r;
+  });
+}
+
+/* ================== ARRANQUE ================== */
+function arrancar() {
+  if (location.hash === '#admin') $('tab-admin').style.display = '';
+  Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
+    b.onclick = function () { cambiarTab(b.getAttribute('data-tab')); };
+  });
+  api('init').then(function (d) {
+    S.init = d;
+    if (d.demo) $('demo').style.display = '';
+    var ses = store('pg_sesion');
+    if (ses && d.personas.some(function (p) { return p.id === ses.id; })) {
+      return api('login', ses).then(function (r) { S.sesion = ses; S.misVotos = r.misVotos || {}; })
+        .catch(function () { store('pg_sesion', null); });
+    }
+  }).then(function () {
+    cambiarTab(location.hash === '#admin' ? 'admin' : 'votar');
+  }).catch(function (e) {
+    $('v-votar').innerHTML = '<div class="card warn">⚠️ No se pudo conectar: ' + esc(e.message) + '<br><br>Revisa tu conexión y recarga la página.</div>';
+  });
+}
+
+function cambiarTab(t) {
+  S.tab = t;
+  Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
+    b.classList.toggle('on', b.getAttribute('data-tab') === t);
+  });
+  ['votar', 'faltan', 'admin'].forEach(function (x) { $('v-' + x).style.display = x === t ? '' : 'none'; });
+  clearInterval(S.timer);
+  clearInterval(S.poll);
+  if (t === 'votar') { renderVotar(); S.poll = setInterval(revisarEstado, POLL_VOTANTE); }
+  if (t === 'faltan') { cargarFaltan(); S.timer = setInterval(cargarFaltan, POLL_PANEL); }
+  if (t === 'admin') renderAdmin();
+}
+
+function refrescarInit() {
+  return api('init').then(function (d) { S.init = d; }).catch(function () {});
+}
+
+/* Consulta ligera: ¿cambió la categoría abierta? */
+function revisarEstado() {
+  if (!S.sesion || S.votando || document.hidden) return;
+  api('estado').then(function (d) {
+    var cambio = d.activa !== S.init.activa || d.estado !== S.init.estado;
+    if (!cambio) return;
+    var nueva = d.activa && d.activa !== S.init.activa;
+    S.init.activa = d.activa; S.init.estado = d.estado; S.cambiando = false;
+    var p = (d.activa && idxCat(d.activa) < 0) ? refrescarInit() : Promise.resolve();
+    p.then(function () {
+      renderVotar(nueva);
+      if (nueva) { try { navigator.vibrate && navigator.vibrate([150, 80, 150]); } catch (e) {} }
+    });
+  }).catch(function () {});
+}
+
+/* ================== VOTAR (solo la categoría liberada) ================== */
+function renderVotar(nueva) {
+  var el = $('v-votar'), I = S.init;
+  if (!I) return;
+  if (!S.sesion) {
+    var opts = I.personas.slice().sort(byNombre).map(function (p) {
+      return '<option value="' + esc(p.id) + '">' + esc(p.nombre) + '</option>';
+    }).join('');
+    el.innerHTML = '<div class="card"><h2>¿Quién eres?</h2><div class="mut sm">Elige tu nombre y escribe tu PIN de 4 dígitos.</div>' +
+      '<select id="lg-id"><option value="">— Selecciona tu nombre —</option>' + opts + '</select>' +
+      '<input id="lg-pin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN" autocomplete="off">' +
+      '<button class="btn full" id="lg-btn" style="margin-top:12px">Entrar</button>' +
+      (I.demo ? '<div class="hint">Modo demo: el PIN de todos es <b>1234</b>. Abre el panel admin (#admin, clave <b>demo</b>) para liberar categorías.</div>' : '') + '</div>';
+    $('lg-btn').onclick = login;
+    $('lg-pin').onkeydown = function (e) { if (e.key === 'Enter') login(); };
+    return;
+  }
+  var yo = S.sesion.id, cats = I.categorias, N = cats.length, ai = idxCat(I.activa);
+  var h = '<div class="me"><span>Votando como <b>' + esc(nombre(yo)) + '</b></span><button class="lnk" id="salir">No soy yo</button></div>';
+
+  if (I.estado !== 'abierta') {
+    h += '<div class="card center"><div style="font-size:46px">🏆</div><h2>La votación terminó</h2><div class="mut">¡Gracias por votar! Atento a la ceremonia.</div></div>';
+  } else if (ai < 0) {
+    var alguno = Object.keys(S.misVotos).length > 0;
+    h += '<div class="card center"><div class="espera">⏳</div><h2>' + (alguno ? 'Esperando la siguiente categoría…' : 'Esperando la primera categoría…') + '</h2>' +
+      '<div class="mut">Deja esta pantalla abierta: la categoría aparecerá sola en cuanto se libere.</div></div>';
+  } else {
+    var c = cats[ai], v = S.misVotos[c.id] || '';
+    var head = '<div class="paso-n">CATEGORÍA ' + (ai + 1) + ' DE ' + N + '</div><div class="paso-t">' + esc(c.nombre) + '</div>' +
+      (c.descripcion ? '<div class="paso-d">' + esc(c.descripcion) + '</div>' : '');
+    if (v && !S.cambiando) {
+      h += '<div class="card paso done center' + (nueva ? ' nueva' : '') + '">' + head +
+        '<div class="voto-ok">✓ Votaste por <b>' + esc(nombre(v)) + '</b></div>' +
+        '<div class="mut sm">Espera a que se libere la siguiente categoría.</div>' +
+        '<button class="btn sec sm" id="cambiar" style="margin-top:14px">Cambiar mi voto</button></div>';
+    } else {
+      var cand = I.personas.filter(function (p) { return p.id !== yo; }).sort(byNombre);
+      h += '<div class="card paso' + (nueva ? ' nueva' : '') + '">' + head +
+        '<input id="buscar" type="search" placeholder="🔍 Buscar nombre…" autocomplete="off">' +
+        '<div class="opts">' + cand.map(function (p) {
+          return '<button class="opt' + (p.id === v ? ' sel' : '') + '" data-c="' + esc(p.id) + '" data-n="' + esc(sinAcentos(p.nombre)) + '">' +
+            esc(p.nombre) + (p.id === v ? ' <span>✓</span>' : '') + '</button>';
+        }).join('') + '</div>' +
+        (S.cambiando ? '<button class="btn sec full" id="cancelar" style="margin-top:12px">Cancelar</button>' : '') + '</div>';
+    }
+  }
+  el.innerHTML = h;
+  if (nueva) window.scrollTo(0, 0);
+
+  $('salir').onclick = function () { S.sesion = null; S.misVotos = {}; S.cambiando = false; store('pg_sesion', null); renderVotar(); };
+  if ($('cambiar')) $('cambiar').onclick = function () { S.cambiando = true; renderVotar(); };
+  if ($('cancelar')) $('cancelar').onclick = function () { S.cambiando = false; renderVotar(); };
+  if ($('buscar')) {
+    $('buscar').oninput = function () {
+      var q = sinAcentos(this.value.trim());
+      Array.prototype.forEach.call(el.querySelectorAll('.opt'), function (o) {
+        o.style.display = !q || o.getAttribute('data-n').indexOf(q) >= 0 ? '' : 'none';
+      });
+    };
+    Array.prototype.forEach.call(el.querySelectorAll('.opt'), function (o) {
+      o.onclick = function () { votar(o.getAttribute('data-c'), o); };
+    });
+  }
+}
+
+function login() {
+  var id = $('lg-id').value, pin = $('lg-pin').value.trim();
+  if (!id) return toast('Elige tu nombre');
+  if (!/^\d{4}$/.test(pin)) return toast('El PIN son 4 números');
+  $('lg-btn').disabled = true;
+  api('login', { id: id, pin: pin }).then(function (r) {
+    S.sesion = { id: id, pin: pin }; S.misVotos = r.misVotos || {};
+    store('pg_sesion', S.sesion);
+    return api('estado');
+  }).then(function (d) {
+    S.init.activa = d.activa; S.init.estado = d.estado;
+    renderVotar();
+  }).catch(function (e) { toast(e.message); if ($('lg-btn')) $('lg-btn').disabled = false; });
+}
+
+function votar(candId, btn) {
+  var c = S.init.categorias[idxCat(S.init.activa)];
+  if (!c || S.votando) return;
+  S.votando = true;
+  Array.prototype.forEach.call(document.querySelectorAll('.opt'), function (o) { o.classList.remove('sel'); });
+  btn.classList.add('sel', 'guardando');
+  api('votar', { id: S.sesion.id, pin: S.sesion.pin, categoria: c.id, candidato: candId }).then(function () {
+    S.votando = false; S.cambiando = false;
+    S.misVotos[c.id] = candId;
+    renderVotar();
+  }).catch(function (e) {
+    S.votando = false;
+    toast(e.message);
+    api('estado').then(function (d) { S.init.activa = d.activa; S.init.estado = d.estado; renderVotar(); });
+  });
+}
+
+/* ================== ¿QUIÉN FALTA? ================== */
+function cargarFaltan() {
+  api('progreso').then(function (d) {
+    var cats = S.init.categorias, ps = d.personas.slice().sort(byNombre), ai = idxCat(d.activa), h = '';
+    var listos, faltan, titulo;
+    if (d.estado !== 'abierta') {
+      h += '<div class="card center"><div style="font-size:40px">🏆</div><h2>La votación terminó</h2></div>';
+      $('v-faltan').innerHTML = h; return;
+    }
+    if (ai >= 0) {
+      var c = cats[ai];
+      listos = ps.filter(function (p) { return p.votadas.indexOf(c.id) >= 0; });
+      faltan = ps.filter(function (p) { return p.votadas.indexOf(c.id) < 0; });
+      titulo = '<div class="paso-n">CATEGORÍA ' + (ai + 1) + ' DE ' + cats.length + ' · ABIERTA</div><div class="paso-t">' + esc(c.nombre) + '</div>';
+    } else {
+      // Sin categoría abierta: avance acumulado hasta la última liberada
+      var hasta = idxCat(d.ultima), liberadas = cats.slice(0, hasta + 1).map(function (x) { return x.id; });
+      listos = ps.filter(function (p) { return liberadas.every(function (id) { return p.votadas.indexOf(id) >= 0; }); });
+      faltan = ps.filter(function (p) { return listos.indexOf(p) < 0; });
+      titulo = '<div class="paso-n">' + (liberadas.length ? 'EN PAUSA · ' + liberadas.length + ' DE ' + cats.length + ' CATEGORÍAS LIBERADAS' : 'AÚN NO SE LIBERA NINGUNA CATEGORÍA') + '</div>';
+    }
+    h += '<div class="card center">' + titulo + '<div class="big" style="margin-top:10px">' + listos.length + ' / ' + ps.length + '</div>' +
+      '<div class="mut">ya votaron</div><div class="bar"><i style="width:' + (ps.length ? listos.length / ps.length * 100 : 0) + '%"></i></div></div>';
+    if (!faltan.length) h += '<div class="card done center"><div style="font-size:36px">🎉</div><b>¡Todos votaron!</b></div>';
+    else h += '<div class="card"><h2>⏳ Faltan (' + faltan.length + ')</h2><div class="chips">' +
+      faltan.map(function (p) { return '<span class="chip">' + esc(p.nombre) + '</span>'; }).join('') + '</div></div>';
+    if (listos.length) h += '<div class="card"><h2>✅ Ya votaron (' + listos.length + ')</h2><div class="chips">' +
+      listos.map(function (p) { return '<span class="chip ok">' + esc(p.nombre) + '</span>'; }).join('') + '</div></div>';
+    h += '<div class="mut sm center">Se actualiza solo</div>';
+    $('v-faltan').innerHTML = h;
+  }).catch(function (e) { toast(e.message); });
+}
+
+/* ================== ADMIN ================== */
+function renderAdmin() {
+  var el = $('v-admin');
+  S.adminKey = S.adminKey || store('pg_admin') || '';
+  if (!S.adminKey) {
+    el.innerHTML = '<div class="card"><h2>Administrador</h2><input id="ad-key" type="password" placeholder="Clave de administrador">' +
+      '<button class="btn full" id="ad-btn" style="margin-top:12px">Entrar</button>' +
+      (S.init && S.init.demo ? '<div class="hint">Modo demo: la clave es <b>demo</b>.</div>' : '') + '</div>';
+    $('ad-btn').onclick = function () { S.adminKey = $('ad-key').value.trim(); cargarAdmin(); };
+    return;
+  }
+  cargarAdmin();
+}
+
+function cargarAdmin() {
+  refrescarInit().then(function () {
+    return api('admin', { key: S.adminKey });
+  }).then(function (d) {
+    S.admin = d; store('pg_admin', S.adminKey);
+    return api('progreso');
+  }).then(function (p) {
+    S.prog = p;
+    pintarAdmin();
+    clearInterval(S.timer);
+    S.timer = setInterval(function () {
+      if (S.tab !== 'admin') return;
+      api('progreso').then(function (p2) { S.prog = p2; pintarControl(); }).catch(function () {});
+    }, POLL_PANEL);
+  }).catch(function (e) {
+    toast(e.message);
+    if (/clave/i.test(e.message)) { S.adminKey = ''; store('pg_admin', null); renderAdmin(); }
+  });
+}
+
+function setActiva(catId) {
+  api('setActiva', { key: S.adminKey, categoria: catId || '' }).then(cargarAdmin).catch(function (e) { toast(e.message); });
+}
+
+function pintarControl() {
+  var P = S.prog, cats = S.init.categorias, N = cats.length, ai = idxCat(P.activa), ui = idxCat(P.ultima);
+  var abierta = P.estado === 'abierta', ps = P.personas, h = '';
+  var sig = (ai >= 0 ? ai : ui) + 1; // siguiente por orden
+  if (!abierta) {
+    h += '<div class="row"><div><div class="mut sm">Votación</div><div class="ctrl-act" style="color:var(--bad)">🔒 Terminada</div></div>' +
+      '<button class="btn sec sm" id="ad-reabrir">Reabrir</button></div>';
+  } else if (ai >= 0) {
+    var c = cats[ai];
+    var ya = ps.filter(function (p) { return p.votadas.indexOf(c.id) >= 0; });
+    var faltan = ps.filter(function (p) { return p.votadas.indexOf(c.id) < 0; });
+    h += '<div class="mut sm">🟢 Abierta ahora · ' + (ai + 1) + ' de ' + N + '</div><div class="ctrl-act">' + esc(c.nombre) + '</div>' +
+      '<div class="row sm"><span>' + ya.length + ' de ' + ps.length + ' ya votaron</span><span class="mut">' + Math.round(ps.length ? ya.length / ps.length * 100 : 0) + '%</span></div>' +
+      '<div class="bar"><i style="width:' + (ps.length ? ya.length / ps.length * 100 : 0) + '%"></i></div>' +
+      (faltan.length ? '<div class="mut sm" style="margin-top:8px">Faltan: ' + faltan.map(function (p) { return esc(p.nombre); }).join(', ') + '</div>'
+                     : '<div style="margin-top:8px;color:var(--ok)">✓ Ya votaron todos</div>');
+  } else {
+    h += '<div class="mut sm">⏸ Ninguna categoría abierta</div><div class="ctrl-act">' +
+      (ui >= 0 ? 'Liberadas ' + (ui + 1) + ' de ' + N : 'Listo para empezar') + '</div>';
+  }
+  if (abierta) {
+    h += sig < N
+      ? '<button class="btn full" id="ad-sig" style="margin-top:12px">▶ Liberar ' + (sig + 1) + '. ' + esc(cats[sig].nombre) + '</button>'
+      : '<button class="btn full" id="ad-fin" style="margin-top:12px">🔒 Terminar votación</button>';
+    h += '<div class="row" style="margin-top:8px;gap:8px">' +
+      (ai >= 0 ? '<button class="btn sec sm full" id="ad-pausa">⏸ Cerrar esta y pausar</button>' : '') +
+      (sig < N ? '<button class="btn sec sm full" id="ad-fin2">🔒 Terminar votación</button>' : '') + '</div>';
+    h += '<select id="ad-otra"><option value="">Liberar otra categoría (correcciones)…</option>' +
+      cats.map(function (c, i) { return '<option value="' + esc(c.id) + '">' + (i + 1) + '. ' + esc(c.nombre) + '</option>'; }).join('') + '</select>';
+    h += '<div class="mut sm" style="margin-top:8px">Al liberar una categoría, la anterior se cierra sola.</div>';
+  }
+  $('ad-ctrl').innerHTML = h;
+  if ($('ad-sig')) $('ad-sig').onclick = function () { setActiva(cats[sig].id); };
+  if ($('ad-pausa')) $('ad-pausa').onclick = function () { setActiva(''); };
+  if ($('ad-otra')) $('ad-otra').onchange = function () {
+    var v = this.value; if (v && confirm('¿Liberar esa categoría? La que esté abierta se cerrará.')) setActiva(v); else this.value = '';
+  };
+  var fin = function () {
+    if (!confirm('¿Terminar la votación? Nadie podrá votar ni cambiar votos.')) return;
+    api('setEstado', { key: S.adminKey, estado: 'cerrada' }).then(cargarAdmin).catch(function (e) { toast(e.message); });
+  };
+  if ($('ad-fin')) $('ad-fin').onclick = fin;
+  if ($('ad-fin2')) $('ad-fin2').onclick = fin;
+  if ($('ad-reabrir')) $('ad-reabrir').onclick = function () {
+    api('setEstado', { key: S.adminKey, estado: 'abierta' }).then(cargarAdmin).catch(function (e) { toast(e.message); });
+  };
+}
+
+function pintarAdmin() {
+  var A = S.admin, I = S.init;
+  var res = calcular(I.categorias, A.conteo, A.overrides, A.revelados);
+  var pend = res.filter(function (r) { return r.empate && !r.override && !r.revelado; }).length;
+  var h = '<div class="card" id="ad-ctrl"></div><div class="card" id="ad-ed"></div>';
+  h += '<div class="card"><div class="row" style="gap:8px"><button class="btn full" id="ad-cer">🎤 Modo maestro de ceremonias</button>' +
+    '<button class="btn sec" id="ad-ref" title="Actualizar resultados">↻</button></div>' +
+    '<div class="mut sm" style="margin-top:8px">Desde ahí abres cada categoría, cierras la votación y revelas al ganador. Si sales, retoma donde se quedó.</div>' +
+    (I.demo ? '<div class="row" style="margin-top:10px;gap:8px"><button class="btn sec sm full" id="ad-sim">Simular votos</button><button class="btn sec sm full" id="ad-reset">Reiniciar demo</button></div>' : '') +
+    '</div>';
+  h += '<div class="mut sm" style="padding:4px 2px">Resultados en el orden de la ceremonia (toca ↻ para actualizar). Solo tú ves esto.</div>';
+  res.forEach(function (r, i) {
+    var tagCls = r.revelado ? 'tag alt' : r.override ? 'tag' : (r.empate ? 'tag bad' : (r.saltado ? 'tag alt' : 'tag'));
+    h += '<div class="card"><div class="row"><b>' + (i + 1) + '. ' + esc(r.cat.nombre) + '</b><span class="' + tagCls + '">' +
+      esc(r.empate && !r.override && !r.revelado ? 'EMPATE' : r.motivo) + '</span></div>';
+    h += '<div class="win-line">🏆 ' + (r.ganador ? '<b>' + esc(nombre(r.ganador)) + '</b> <span class="mut sm">(' + r.votosGanador +
+      (r.votosGanador === 1 ? ' voto)' : ' votos)') + '</span>' : '<span class="mut">—</span>') + '</div>';
+    if (r.empate && !r.override && !r.revelado) {
+      h += '<div class="mut sm">Empatados: ' + r.empatados.map(function (id) { return esc(nombre(id)); }).join(', ') + '</div>';
+    }
+    r.ranking.slice(0, 5).forEach(function (x) {
+      var n = esc(nombre(x.id));
+      h += '<div class="' + (x.id === r.ganador ? 'rk win' : 'rk') + '"><span>' +
+        (x.yaGano && x.id !== r.ganador ? '<s>' + n + '</s> <span class="mut sm">ya ganó «' + esc(x.yaGano) + '»</span>' : n) +
+        '</span><span>' + x.votos + '</span></div>';
+    });
+    if (r.revelado) {
+      h += '<button class="btn sec sm" data-unrev="' + i + '" style="margin-top:10px">↺ Deshacer revelación (corrección)</button></div>';
+      return;
+    }
+    var opciones = (r.empate && !r.override ? r.empatados.map(function (id) { return { id: id, nombre: nombre(id) }; }) : I.personas.slice().sort(byNombre));
+    h += '<select data-ov="' + i + '"><option value="">' + (r.override ? '↺ Volver a automático' : (r.empate ? '— Desempatar: elige ganador —' : 'Forzar otro ganador…')) + '</option>' +
+      opciones.map(function (p) { return '<option value="' + esc(p.id) + '"' + (r.override && p.id === r.ganador ? ' selected' : '') + '>' + esc(p.nombre) + '</option>'; }).join('') +
+      '</select></div>';
+  });
+  var pins = A.pins.slice().sort(byNombre).map(function (p) { return p.nombre + ' — PIN ' + p.pin; }).join('\n');
+  h += '<div class="card"><details><summary><b>🔑 Lista de PINs para repartir</b></summary><textarea readonly id="ad-pins">' + esc(pins) + '</textarea>' +
+    '<button class="btn sec sm" id="ad-copy" style="margin-top:8px">Copiar</button></details></div>';
+  h += '<div class="center"><button class="btn sec sm" id="ad-out">Cerrar sesión admin</button></div>';
+  $('v-admin').innerHTML = h;
+  pintarControl();
+  pintarEditor();
+
+  $('ad-ref').onclick = cargarAdmin;
+  $('ad-cer').onclick = abrirCeremonia;
+  Array.prototype.forEach.call(document.querySelectorAll('[data-unrev]'), function (b) {
+    b.onclick = function () {
+      var r = res[Number(b.getAttribute('data-unrev'))];
+      if (!confirm('¿Deshacer la revelación de «' + r.cat.nombre + '»? Su ganador se recalculará y puede cambiar las categorías siguientes que no se han revelado.')) return;
+      api('desrevelar', { key: S.adminKey, categoria: r.cat.id }).then(cargarAdmin).catch(function (e) { toast(e.message); });
+    };
+  });
+  $('ad-copy').onclick = function () {
+    var t = $('ad-pins'); t.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject())
+      .then(function () { toast('Copiado'); }).catch(function () { document.execCommand('copy'); toast('Copiado'); });
+  };
+  $('ad-out').onclick = function () { clearInterval(S.timer); S.adminKey = ''; store('pg_admin', null); renderAdmin(); };
+  if (I.demo) {
+    $('ad-sim').onclick = function () { api('simular', { key: S.adminKey }).then(cargarAdmin); };
+    $('ad-reset').onclick = function () { api('reset', {}).then(function () { S.sesion = null; S.misVotos = {}; store('pg_sesion', null); cargarAdmin(); }); };
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('select[data-ov]'), function (s) {
+    s.onchange = function () {
+      var r = res[Number(s.getAttribute('data-ov'))];
+      api('setOverride', { key: S.adminKey, categoria: r.cat.id, candidato: s.value || null })
+        .then(cargarAdmin).catch(function (e) { toast(e.message); });
+    };
+  });
+}
+
+/* ================== EDITOR: CATEGORÍAS Y PARTICIPANTES ================== */
+function pintarEditor() {
+  var I = S.init;
+  if (!S.edCats) S.edCats = I.categorias.map(function (c) { return { id: c.id, nombre: c.nombre, descripcion: c.descripcion || '' }; });
+  if (S.edPers == null) S.edPers = I.personas.map(function (p) { return p.nombre; }).sort(function (a, b) { return a.localeCompare(b, 'es'); }).join('\n');
+  S.edOpen = S.edOpen || {};
+  var h = '<details id="ed-c"' + (S.edOpen.c ? ' open' : '') + '><summary><b>📝 Categorías (' + S.edCats.length + ')</b></summary>' +
+    '<div class="mut sm" style="margin-top:6px">El orden de aquí es el orden en que las liberas y se revelan. La explicación se ve debajo del nombre.</div>';
+  S.edCats.forEach(function (c, i) {
+    h += '<div class="ed-cat"><div class="row"><span class="ed-n">' + (i + 1) + '</span>' +
+      '<input data-ec="' + i + '" data-f="nombre" value="' + esc(c.nombre) + '" placeholder="Nombre de la categoría">' +
+      '<button class="ib" data-mv="' + i + '" data-d="-1"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
+      '<button class="ib" data-mv="' + i + '" data-d="1"' + (i === S.edCats.length - 1 ? ' disabled' : '') + '>▼</button>' +
+      '<button class="ib x" data-del="' + i + '">✕</button></div>' +
+      '<textarea data-ec="' + i + '" data-f="descripcion" placeholder="Explicación corta. Ej: Siempre tiene el chiste que baja la tensión en las juntas.">' + esc(c.descripcion) + '</textarea></div>';
+  });
+  h += '<div class="row" style="margin-top:10px;gap:8px"><button class="btn sec sm full" id="ed-add">+ Agregar categoría</button>' +
+    '<button class="btn sm full" id="ed-save-c">Guardar categorías</button></div></details>';
+  h += '<hr style="border:0;border-top:1px solid var(--line);margin:14px 0">';
+  var cuenta = S.edPers.split('\n').filter(function (x) { return x.trim(); }).length;
+  h += '<details id="ed-p"' + (S.edOpen.p ? ' open' : '') + '><summary><b>👥 Participantes (' + I.personas.length + ')</b></summary>' +
+    '<div class="mut sm" style="margin-top:6px">Un nombre por renglón. Puedes pegar la lista desde Excel o WhatsApp. A los nuevos se les crea su PIN al guardar.</div>' +
+    '<textarea id="ed-pers" style="min-height:220px;font-size:15px">' + esc(S.edPers) + '</textarea>' +
+    '<div class="row" style="margin-top:8px"><span class="mut sm" id="ed-cnt">' + cuenta + ' nombres</span>' +
+    '<button class="btn sm" id="ed-save-p">Guardar participantes</button></div>' +
+    '<div class="hint">Si corriges un nombre, esa persona recibe PIN nuevo. Quien quites deja de aparecer, pero sus votos no se borran.</div></details>';
+  $('ad-ed').innerHTML = h;
+
+  $('ed-c').ontoggle = function () { S.edOpen.c = this.open; };
+  $('ed-p').ontoggle = function () { S.edOpen.p = this.open; };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ec]'), function (el) {
+    el.oninput = function () { S.edCats[Number(el.getAttribute('data-ec'))][el.getAttribute('data-f')] = el.value; };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-mv]'), function (b) {
+    b.onclick = function () {
+      var i = Number(b.getAttribute('data-mv')), j = i + Number(b.getAttribute('data-d')), t = S.edCats[i];
+      S.edCats[i] = S.edCats[j]; S.edCats[j] = t; pintarEditor();
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-del]'), function (b) {
+    b.onclick = function () {
+      var i = Number(b.getAttribute('data-del'));
+      if (confirm('¿Quitar «' + (S.edCats[i].nombre || 'sin nombre') + '»?')) { S.edCats.splice(i, 1); pintarEditor(); }
+    };
+  });
+  $('ed-add').onclick = function () { S.edCats.push({ id: '', nombre: '', descripcion: '' }); pintarEditor(); };
+  $('ed-pers').oninput = function () {
+    S.edPers = this.value;
+    $('ed-cnt').textContent = this.value.split('\n').filter(function (x) { return x.trim(); }).length + ' nombres';
+  };
+  $('ed-save-c').onclick = function () {
+    var lista = S.edCats.filter(function (c) { return c.nombre.trim(); });
+    if (!lista.length) return toast('Agrega al menos una categoría');
+    if (S.prog && S.prog.ultima && !confirm('La votación ya empezó. ¿Seguro que quieres cambiar las categorías?')) return;
+    this.disabled = true;
+    api('setCategorias', { key: S.adminKey, categorias: lista }).then(function () {
+      S.edCats = null; toast('Categorías guardadas ✓'); cargarAdmin();
+    }).catch(function (e) { toast(e.message); $('ed-save-c').disabled = false; });
+  };
+  $('ed-save-p').onclick = function () {
+    var nombres = S.edPers.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+    if (nombres.length < 2) return toast('Agrega al menos 2 participantes');
+    this.disabled = true;
+    api('setPersonas', { key: S.adminKey, nombres: nombres }).then(function () {
+      S.edPers = null; toast('Participantes guardados ✓ — revisa la lista de PINs'); cargarAdmin();
+    }).catch(function (e) { toast(e.message); $('ed-save-p').disabled = false; });
+  };
+}
+
+/* ================== MAESTRO DE CEREMONIAS ==================
+   Flujo en vivo:  Abrir categoría → la gente vota → Cerrar y revelar → Siguiente categoría …
+   El estado vive en el servidor (activa / ultima / revelados): si sales o recargas, retoma donde se quedó. */
+var CER = { fase: 'intro', i: 0, ganador: null, empatados: [], ocupado: false, timer: null };
+
+function abrirCeremonia() {
+  $('cer').style.display = 'flex';
+  try { document.documentElement.requestFullscreen(); } catch (e) {}
+  CER.ocupado = false;
+  $('cer-mid').innerHTML = '<div class="cer-sub">Cargando…</div>';
+  $('cer-main').style.display = 'none';
+  refrescarInit().then(cerSync);
+  clearInterval(CER.timer);
+  CER.timer = setInterval(function () { if (CER.fase === 'votando' && !CER.ocupado) cerSync(); }, 4000);
+}
+
+function cerrarCer() {
+  $('cer').style.display = 'none';
+  clearInterval(CER.timer);
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+  cargarAdmin();
+}
+
+function tieneRev(rev, id) { return !!rev && Object.prototype.hasOwnProperty.call(rev, id); }
+
+function cerSync() {
+  return api('progreso').then(function (P) {
+    S.prog = P;
+    var cats = S.init.categorias, ai = idxCat(P.activa), ui = idxCat(P.ultima), rev = P.revelados || {};
+    if (P.estado !== 'abierta') CER.fase = 'fin';
+    else if (ai >= 0) { CER.i = ai; CER.fase = 'votando'; }
+    else if (ui >= 0 && !tieneRev(rev, cats[ui].id)) { CER.i = ui; CER.fase = 'listo'; }
+    else if (ui >= 0) { CER.i = ui; CER.fase = 'ganador'; CER.ganador = rev[cats[ui].id] || null; }
+    else CER.fase = 'intro';
+    pintarCer(false);
+  }).catch(function (e) { toast(e.message); });
+}
+
+function pintarCer(animar) {
+  var cats = S.init.categorias, N = cats.length, c = cats[CER.i], P = S.prog || { personas: [], revelados: {} };
+  var mid = '', main = '';
+  if (CER.fase === 'intro' || CER.fase === 'fin') {
+    $('cer-n').textContent = '';
+    $('cer-cat').textContent = '🏆 Premios Godínez';
+    $('cer-desc').textContent = CER.fase === 'intro' ? N + ' categorías' : '¡Gracias por participar!';
+  } else {
+    $('cer-n').textContent = 'Categoría ' + (CER.i + 1) + ' de ' + N;
+    $('cer-cat').textContent = c.nombre;
+    $('cer-desc').textContent = c.descripcion || '';
+  }
+  switch (CER.fase) {
+    case 'intro':
+      mid = '<div class="cer-big">🎤</div><div class="cer-sub">Saquen sus celulares y entren a votar</div>';
+      main = '▶ Abrir categoría 1: ' + cats[0].nombre;
+      break;
+    case 'votando':
+      var ps = P.personas, ya = ps.filter(function (p) { return p.votadas.indexOf(c.id) >= 0; });
+      var falt = ps.filter(function (p) { return p.votadas.indexOf(c.id) < 0; });
+      mid = '<div class="cer-big">' + ya.length + ' / ' + ps.length + '</div><div class="cer-sub">ya votaron</div>' +
+        '<div class="bar cer-bar"><i style="width:' + (ps.length ? ya.length / ps.length * 100 : 0) + '%"></i></div>' +
+        (falt.length ? '<div class="cer-faltan">Faltan: ' + falt.map(function (p) { return esc(p.nombre); }).join(' · ') + '</div>'
+                     : '<div class="cer-faltan" style="color:var(--ok)">✓ ¡Ya votaron todos!</div>');
+      main = '🔒 Cerrar votación y revelar';
+      break;
+    case 'listo':
+      mid = '<div class="cer-sub">Votación cerrada</div>';
+      main = '🥁 Revelar ganador';
+      break;
+    case 'empate':
+      mid = '<div class="cer-big" style="font-size:clamp(40px,8vw,80px)">¡Empate! 😱</div><div class="cer-sub">¿Quién se lo lleva?</div><div class="cer-emp">' +
+        CER.empatados.map(function (id) { return '<button class="btn sec" data-emp="' + esc(id) + '">' + esc(nombre(id)) + '</button>'; }).join('') +
+        '<button class="btn sec" data-emp="__azar">🎲 Al azar</button></div>';
+      break;
+    case 'drum':
+      mid = '<div id="cer-win" class="drum">🥁 Y el premio es para…</div>';
+      break;
+    case 'ganador':
+      mid = '<div id="cer-win">' + esc(CER.ganador ? nombre(CER.ganador) : 'Sin votos') + '</div>';
+      main = CER.i < N - 1 ? '▶ Abrir categoría ' + (CER.i + 2) + ': ' + cats[CER.i + 1].nombre : '🎉 Terminar premiación';
+      break;
+    case 'fin':
+      var rev = P.revelados || {};
+      mid = '<div class="cer-lista">' + cats.map(function (k, i) {
+        return '<div><span>' + (i + 1) + '. ' + esc(k.nombre) + '</span><b>' + (tieneRev(rev, k.id) ? esc(rev[k.id] ? nombre(rev[k.id]) : '—') : '—') + '</b></div>';
+      }).join('') + '</div>';
+      break;
+  }
+  $('cer-mid').innerHTML = mid;
+  $('cer-main').textContent = main;
+  $('cer-main').style.display = main ? '' : 'none';
+  $('cer-main').disabled = CER.ocupado;
+  if (CER.fase === 'ganador') {
+    var w = $('cer-win');
+    if (animar) { requestAnimationFrame(function () { requestAnimationFrame(function () { w.className = 'show'; }); }); confeti(); }
+    else w.className = 'show';
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-emp]'), function (b) {
+    b.onclick = function () {
+      var id = b.getAttribute('data-emp');
+      if (id === '__azar') id = CER.empatados[Math.floor(Math.random() * CER.empatados.length)];
+      cerAnunciar(id);
+    };
+  });
+}
+
+function cerMain() {
+  if (CER.ocupado) return;
+  var cats = S.init.categorias, f = CER.fase;
+  if (f === 'intro') return cerAbrir(0);
+  if (f === 'ganador') return CER.i < cats.length - 1 ? cerAbrir(CER.i + 1) : cerTerminar();
+  if (f === 'votando') {
+    var c = cats[CER.i];
+    var falt = S.prog.personas.filter(function (p) { return p.votadas.indexOf(c.id) < 0; }).length;
+    if (falt && !confirm('Faltan ' + falt + ' por votar. ¿Cerrar la votación de esta categoría?')) return;
+    return cerRevelar();
+  }
+  if (f === 'listo') return cerRevelar();
+}
+
+function cerFallo(e) { CER.ocupado = false; toast(e.message); cerSync(); }
+
+function cerAbrir(i) {
+  CER.ocupado = true; $('cer-main').disabled = true;
+  api('setActiva', { key: S.adminKey, categoria: S.init.categorias[i].id })
+    .then(function () { CER.ocupado = false; return cerSync(); }).catch(cerFallo);
+}
+
+function cerTerminar() {
+  if (!confirm('¿Terminar la premiación? Se cierra la votación.')) return;
+  CER.ocupado = true;
+  api('setEstado', { key: S.adminKey, estado: 'cerrada' })
+    .then(function () { CER.ocupado = false; return cerSync(); }).catch(cerFallo);
+}
+
+function cerRevelar() {
+  var cats = S.init.categorias, c = cats[CER.i];
+  CER.ocupado = true; $('cer-main').disabled = true;
+  var cierre = (S.prog && S.prog.activa === c.id) ? api('setActiva', { key: S.adminKey, categoria: '' }) : Promise.resolve();
+  cierre.then(function () { return api('admin', { key: S.adminKey }); }).then(function (A) {
+    S.admin = A;
+    var r = calcular(cats, A.conteo, A.overrides, A.revelados)[CER.i];
+    if (r.empate && !r.override) {
+      CER.fase = 'empate'; CER.empatados = r.empatados; CER.ocupado = false; pintarCer(false); return;
+    }
+    cerAnunciar(r.ganador);
+  }).catch(cerFallo);
+}
+
+function cerAnunciar(g) {
+  var c = S.init.categorias[CER.i];
+  CER.ocupado = true; CER.fase = 'drum'; pintarCer(false);
+  var guardar = api('revelar', { key: S.adminKey, categoria: c.id, ganador: g || '' });
+  var redoble = new Promise(function (res) { setTimeout(res, 2400); });
+  Promise.all([guardar, redoble]).then(function () {
+    S.prog.revelados = S.prog.revelados || {}; S.prog.revelados[c.id] = g || '';
+    CER.fase = 'ganador'; CER.ganador = g || null; CER.ocupado = false; pintarCer(true);
+  }).catch(function (e) { CER.ocupado = false; toast('No se guardó el ganador: ' + e.message); cerSync(); });
+}
+
+function confeti() {
+  var em = ['🎉', '✨', '🏆', '🎊', '⭐'], box = $('cer');
+  for (var k = 0; k < 40; k++) {
+    var s = document.createElement('span');
+    s.className = 'conf';
+    s.textContent = em[k % em.length];
+    s.style.left = Math.random() * 100 + 'vw';
+    s.style.animationDuration = (2 + Math.random() * 2.5) + 's';
+    s.style.animationDelay = Math.random() * .6 + 's';
+    box.appendChild(s);
+    setTimeout((function (n) { return function () { n.remove(); }; })(s), 5500);
+  }
+}
+$('cer-main').onclick = cerMain;
+$('cer-x').onclick = cerrarCer;
+document.addEventListener('keydown', function (e) {
+  if ($('cer').style.display !== 'flex') return;
+  if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); if ($('cer-main').style.display !== 'none') cerMain(); }
+  if (e.key === 'Escape') cerrarCer();
+});
+
+/* ================== MODO DEMO (sin servidor) ================== */
+var Demo = {
+  st: null,
+  CATS: [
+    ['El Godínez de Oro', 'Nunca falta. Ni en vacaciones.'],
+    ['Rey/Reina del Tupper', 'Siempre trae la comida más envidiada.'],
+    ['El Franco Escamilla', 'Siempre tiene el chiste que baja la tensión cuando la junta se pone pesada.'],
+    ['Llega a las 8:59', 'Puntualidad… al límite.'],
+    ['El Cafetero', 'Su sangre es 80% café.'],
+    ['Modo Avión', 'Contesta los mensajes al día siguiente.'],
+    ['El Soporte Técnico', '"¿Ya lo reiniciaste?"'],
+    ['El Alma de la Fiesta', 'Sin esta persona no hay convivio.']
+  ],
+  NOMBRES: ['Ana López', 'Beto Ramírez', 'Carla Méndez', 'Daniel Ortiz', 'Elena Ruiz', 'Fer Castillo', 'Gaby Torres',
+    'Héctor Salas', 'Iris Navarro', 'Jorge Peña', 'Karla Ibarra', 'Luis Mora', 'Mónica Vega', 'Néstor Gil'],
+  seed: function () {
+    return {
+      personas: this.NOMBRES.map(function (n, i) { return { id: 'P' + (i + 1), nombre: n, pin: '1234' }; }),
+      categorias: this.CATS.map(function (c, i) { return { id: 'C' + (i + 1), nombre: c[0], descripcion: c[1] }; }),
+      votos: {}, estado: 'abierta', activa: '', ultima: '', overrides: {}, revelados: {}, adminKey: 'demo', v: 4
+    };
+  },
+  load: function () {
+    // Se relee siempre: así el demo funciona con el admin y el votante en pestañas distintas
+    var s = store('pg_demo');
+    this.st = (s && s.v === 4) ? s : (this.st && this.st.v === 4 ? this.st : this.seed());
+    this.save();
+    return this.st;
+  },
+  save: function () { store('pg_demo', this.st); },
+  handle: function (a, d) {
+    var s = this.load(), self = this;
+    function auth() {
+      var p = s.personas.filter(function (x) { return x.id === d.id; })[0];
+      if (!p || p.pin !== String(d.pin)) throw new Error('PIN incorrecto');
+      return p;
+    }
+    function admin() { if (d.key !== s.adminKey) throw new Error('Clave de administrador incorrecta'); }
+    function idx(id) { for (var i = 0; i < s.categorias.length; i++) if (s.categorias[i].id === id) return i; return -1; }
+    switch (a) {
+      case 'estado': return { estado: s.estado, activa: s.activa };
+      case 'init':
+        return { demo: true, estado: s.estado, activa: s.activa, categorias: s.categorias,
+          personas: s.personas.map(function (p) { return { id: p.id, nombre: p.nombre }; }) };
+      case 'login': return { misVotos: s.votos[auth().id] || {} };
+      case 'votar':
+        if (s.estado !== 'abierta') throw new Error('La votación está cerrada');
+        if (d.categoria !== s.activa) throw new Error('Esta categoría ya no está abierta');
+        var p = auth();
+        if (d.candidato === p.id) throw new Error('No puedes votar por ti mismo 😏');
+        s.votos[p.id] = s.votos[p.id] || {};
+        s.votos[p.id][d.categoria] = d.candidato;
+        this.save(); return { ok: true };
+      case 'progreso':
+        return { estado: s.estado, activa: s.activa, ultima: s.ultima, revelados: s.revelados,
+          personas: s.personas.map(function (p) { return { id: p.id, nombre: p.nombre, votadas: Object.keys(s.votos[p.id] || {}) }; }) };
+      case 'admin':
+        admin();
+        var conteo = {};
+        s.categorias.forEach(function (c) { conteo[c.id] = {}; });
+        Object.keys(s.votos).forEach(function (v) {
+          Object.keys(s.votos[v]).forEach(function (c) {
+            var k = s.votos[v][c]; if (conteo[c]) conteo[c][k] = (conteo[c][k] || 0) + 1;
+          });
+        });
+        return { estado: s.estado, activa: s.activa, ultima: s.ultima, conteo: conteo, overrides: s.overrides, revelados: s.revelados, pins: s.personas };
+      case 'setActiva':
+        admin();
+        s.activa = d.categoria || '';
+        if (s.activa) { s.ultima = s.activa; s.estado = 'abierta'; }
+        this.save(); return { ok: true };
+      case 'setEstado':
+        admin(); s.estado = d.estado; if (d.estado === 'cerrada') s.activa = '';
+        this.save(); return { ok: true };
+      case 'revelar':
+        admin(); s.revelados[d.categoria] = d.ganador || '';
+        if (s.activa === d.categoria) s.activa = '';
+        this.save(); return { ok: true };
+      case 'desrevelar':
+        admin(); delete s.revelados[d.categoria]; this.save(); return { ok: true };
+      case 'setCategorias':
+        admin();
+        var maxC = 0, usadosC = {};
+        s.categorias.forEach(function (c) { var m = c.id.match(/^C(\d+)$/); if (m) maxC = Math.max(maxC, +m[1]); });
+        s.categorias = d.categorias.map(function (c) {
+          var id = (c.id && !usadosC[c.id]) ? c.id : 'C' + (++maxC); usadosC[id] = 1;
+          return { id: id, nombre: c.nombre.trim(), descripcion: (c.descripcion || '').trim() };
+        });
+        if (s.activa && !usadosC[s.activa]) s.activa = '';
+        this.save(); return { ok: true };
+      case 'setPersonas':
+        admin();
+        var maxP = 0, viejos = {}, vistos = {};
+        s.personas.forEach(function (p) { var m = p.id.match(/^P(\d+)$/); if (m) maxP = Math.max(maxP, +m[1]); viejos[p.nombre.toLowerCase()] = p; });
+        s.personas = d.nombres.filter(function (n) { var k = n.toLowerCase(); if (vistos[k]) return false; vistos[k] = 1; return true; })
+          .map(function (n) { return viejos[n.toLowerCase()] ? { id: viejos[n.toLowerCase()].id, nombre: n, pin: '1234' } : { id: 'P' + (++maxP), nombre: n, pin: '1234' }; });
+        this.save(); return { ok: true };
+      case 'setOverride':
+        admin();
+        if (d.candidato) s.overrides[d.categoria] = d.candidato; else delete s.overrides[d.categoria];
+        this.save(); return { ok: true };
+      case 'simular':
+        // Vota por las categorías ya liberadas (o todas si no se ha liberado ninguna). 3 personas no votan.
+        admin();
+        var P = s.personas, n = P.length, hasta = Math.max(idx(s.ultima), idx(s.activa));
+        var cats = hasta >= 0 ? s.categorias.slice(0, hasta + 1) : s.categorias;
+        function pick() {
+          var r = Math.random();
+          return r < .4 ? P[0].id : r < .6 ? P[1].id : r < .7 ? P[2].id : P[Math.floor(Math.random() * n)].id;
+        }
+        P.forEach(function (p, pi) {
+          if (pi >= n - 3) return;
+          s.votos[p.id] = s.votos[p.id] || {};
+          cats.forEach(function (c) {
+            if (s.votos[p.id][c.id]) return;
+            var x; do { x = pick(); } while (x === p.id);
+            s.votos[p.id][c.id] = x;
+          });
+        });
+        this.save(); return { ok: true };
+      case 'reset':
+        self.st = self.seed(); self.save(); return { ok: true };
+    }
+    throw new Error('Acción desconocida');
+  }
+};
+
+arrancar();
+</script>
+</body>
+</html>
