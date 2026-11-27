@@ -3,12 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Premios Godínez · v1.4</title>
-<!-- Premios Godínez — Frontend v1.4
-     v1.4: el admin libera una categoría a la vez; el votante solo ve la categoría abierta.
-           Encabezado compacto para que la categoría quede a la vista.
+<title>Premios Godínez · v1.5</title>
+<!-- Premios Godínez — Frontend v1.5
+     v1.5: consola del maestro de ceremonias (laptop) + pantalla del proyector (#pantalla) sincronizadas;
+           conteo en vivo solo en la consola; desempate al azar con ruleta; "Siguiente categoría" / "la última categoría es…".
+     v1.4: ceremonia en vivo (abrir → votan → revelar → siguiente); ganadores revelados quedan congelados.
+     v1.3: editor de participantes y categorías (con explicación) en el panel admin.
+     v1.2: el admin libera una categoría a la vez; encabezado compacto.
      API_URL vacío = MODO DEMO (todo se guarda solo en este navegador, PIN 1234, clave admin "demo").
-     Panel de administrador: agrega #admin al final de la URL.
+     Panel de administrador: agrega #admin al final de la URL. Proyector: #pantalla (se abre desde la consola).
      Requiere Code.gs v1.3 o superior. -->
 <style>
 :root{--bg:#14110d;--card:#211c15;--line:#3a3126;--gold:#f2c14e;--gold2:#c9962b;--txt:#f5efe4;--mut:#a89b86;--ok:#5cc98a;--bad:#e46b5b}
@@ -84,27 +87,43 @@ footer{text-align:center;color:#5f5546;font-size:12px;padding:20px}
 .ib{background:#2c251c;border:0;color:var(--txt);border-radius:8px;width:34px;height:40px;font-size:15px;flex:none}
 .ib.x{color:#ffb3a8}
 details>summary{cursor:pointer;font-size:16px;padding:2px 0}
-/* Ceremonia */
-#cer{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:50;background:radial-gradient(circle at 50% 35%,#3a2c10 0,#14110d 65%);overflow:hidden}
-#cer-n{color:var(--mut);letter-spacing:2px;text-transform:uppercase;font-size:14px}
-#cer-cat{font-size:clamp(30px,7vw,64px);color:var(--gold);font-weight:800;margin:12px 0 6px}
-#cer-desc{color:var(--mut);font-size:clamp(16px,3vw,24px);max-width:800px}
-#cer-win{font-size:clamp(36px,9vw,92px);font-weight:900;margin:34px 0;min-height:1.2em;transform:scale(.6);opacity:0;transition:all .5s cubic-bezier(.2,1.6,.4,1)}
-#cer-win.show{transform:scale(1);opacity:1}
-#cer-win.drum{opacity:1;transform:scale(1);color:var(--mut);font-size:clamp(28px,6vw,56px)}
-#cer .ctr{display:flex;gap:10px;margin-top:18px}
-#cer-mid{min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;max-width:900px}
-.cer-big{font-size:clamp(54px,12vw,120px);font-weight:900;color:var(--txt);line-height:1}
-.cer-sub{font-size:clamp(18px,3vw,28px);color:var(--mut);margin-top:6px}
-.cer-bar{width:min(600px,80vw);height:14px;margin:16px auto 0}
-.cer-faltan{margin-top:16px;color:var(--mut);font-size:clamp(13px,1.8vw,18px);max-height:22vh;overflow:auto;max-width:900px}
-.cer-emp{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px}
-.cer-lista{text-align:left;font-size:clamp(15px,2.2vw,22px);max-height:55vh;overflow:auto;width:min(700px,90vw)}
-.cer-lista div{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid var(--line)}
-.cer-lista b{color:var(--gold)}
-#cer-main{font-size:18px;padding:14px 22px}
-#cer .x{position:absolute;top:14px;right:14px}
-.conf{position:absolute;top:-30px;font-size:26px;animation:caer linear forwards;pointer-events:none}
+/* Consola del maestro de ceremonias (laptop) */
+#cer{position:fixed;inset:0;display:none;z-index:50;background:var(--bg);overflow:auto}
+.con{max-width:1200px;margin:0 auto;padding:12px 16px 40px}
+.con-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:10px}
+.con-top b{font-size:18px;color:var(--gold)}
+.con-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
+@media(max-width:820px){.con-grid{grid-template-columns:1fr}}
+.con-big{font-size:58px;font-weight:900;line-height:1;margin-top:14px}
+.con-main{font-size:18px;padding:16px 20px;width:100%;margin-top:16px}
+.con-est{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:10px;background:#2c251c;color:var(--gold);margin-bottom:8px}
+.con-emp{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.rk-n{color:var(--mut);width:24px;display:inline-block}
+.gan-list div{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.gan-list b{color:var(--gold)}
+/* Pantalla del proyector (#pantalla) */
+body.proy .top,body.proy main,body.proy footer{display:none}
+#proy{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4vh 4vw;background:radial-gradient(circle at 50% 35%,#3a2c10 0,#14110d 65%);overflow:hidden;cursor:default}
+#py-n{color:var(--mut);letter-spacing:3px;text-transform:uppercase;font-size:clamp(14px,1.8vw,22px)}
+#py-cat{font-size:clamp(34px,7vw,92px);color:var(--gold);font-weight:900;margin:1.5vh 0 .5vh;line-height:1.05}
+#py-desc{color:#d8cdb9;font-style:italic;font-size:clamp(18px,2.8vw,36px);max-width:1100px}
+#py-mid{min-height:30vh;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;margin-top:3vh}
+.py-big{font-size:clamp(60px,13vw,170px);font-weight:900;line-height:1}
+.py-sub{font-size:clamp(20px,3vw,38px);color:var(--mut);margin-top:1vh}
+.py-bar{width:min(900px,80vw);height:18px;margin:3vh auto 0}
+.py-faltan{margin-top:3vh;color:var(--mut);font-size:clamp(14px,1.9vw,24px);max-width:1300px;max-height:20vh;overflow:hidden}
+.py-win{font-size:clamp(44px,10vw,140px);font-weight:900;transform:scale(.6);opacity:0;transition:all .55s cubic-bezier(.2,1.6,.4,1)}
+.py-win.show{transform:scale(1);opacity:1}
+.py-drum{font-size:clamp(30px,6vw,80px);color:var(--mut);animation:lat 1s ease-in-out infinite}
+.py-rul{font-size:clamp(40px,9vw,120px);font-weight:900;color:var(--txt)}
+.py-lead{font-size:clamp(32px,6vw,84px);font-weight:800;color:var(--gold);line-height:1.2;animation:aparece 1s ease}
+@keyframes aparece{from{opacity:0;transform:translateY(20px)}}
+.py-emp{display:flex;flex-wrap:wrap;gap:2vw;justify-content:center;margin-top:3vh;font-size:clamp(26px,4.5vw,60px);font-weight:800}
+.py-lista{text-align:left;font-size:clamp(16px,2.3vw,30px);width:min(1100px,90vw)}
+.py-lista div{display:flex;justify-content:space-between;gap:20px;padding:.8vh 0;border-bottom:1px solid var(--line)}
+.py-lista b{color:var(--gold)}
+.py-hint{position:absolute;bottom:12px;left:0;right:0;color:#5f5546;font-size:12px;transition:opacity 1s}
+.conf{position:absolute;top:-30px;font-size:30px;animation:caer linear forwards;pointer-events:none}
 @keyframes caer{to{transform:translateY(110vh) rotate(540deg)}}
 </style>
 </head>
@@ -124,21 +143,21 @@ details>summary{cursor:pointer;font-size:16px;padding:2px 0}
   <section id="v-faltan" style="display:none"></section>
   <section id="v-admin" style="display:none"></section>
 </main>
-<footer>Premios Godínez · v1.4</footer>
+<footer>Premios Godínez · v1.5</footer>
 
-<div id="cer">
-  <button class="btn sec sm x" id="cer-x">✕ Salir</button>
-  <div id="cer-n"></div>
-  <div id="cer-cat"></div>
-  <div id="cer-desc"></div>
-  <div id="cer-mid"></div>
-  <div class="ctr"><button class="btn" id="cer-main"></button></div>
+<div id="cer"><div class="con" id="con"></div></div>
+<div id="proy">
+  <div id="py-n"></div>
+  <div id="py-cat"></div>
+  <div id="py-desc"></div>
+  <div id="py-mid"></div>
+  <div class="py-hint" id="py-hint">Doble clic = pantalla completa</div>
 </div>
 <div id="toast"></div>
 
 <script>
 /* ================== CONFIGURACIÓN ================== */
-var VERSION = '1.4';
+var VERSION = '1.5';
 var API_URL = 'https://script.google.com/macros/s/AKfycby5hK-1MSAYzsil9U0decfroovag3-W7SGq-V8Qv40JfLqPJKgqWtyRBIhwJ341yXF2/exec'; // ← pega aquí la URL de tu Apps Script (termina en /exec). Vacío = modo demo.
 var POLL_VOTANTE = 6000;  // cada cuánto revisa el celular si ya se liberó otra categoría
 var POLL_PANEL = 8000;    // "¿Quién falta?" y panel admin
@@ -229,6 +248,7 @@ function calcular(cats, conteo, overrides, revelados) {
 
 /* ================== ARRANQUE ================== */
 function arrancar() {
+  if (location.hash === '#pantalla') return modoPantalla();
   if (location.hash === '#admin') $('tab-admin').style.display = '';
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
     b.onclick = function () { cambiarTab(b.getAttribute('data-tab')); };
@@ -637,17 +657,17 @@ function pintarEditor() {
   };
 }
 
-/* ================== MAESTRO DE CEREMONIAS ==================
-   Flujo en vivo:  Abrir categoría → la gente vota → Cerrar y revelar → Siguiente categoría …
-   El estado vive en el servidor (activa / ultima / revelados): si sales o recargas, retoma donde se quedó. */
-var CER = { fase: 'intro', i: 0, ganador: null, empatados: [], ocupado: false, timer: null };
+/* ================== MAESTRO DE CEREMONIAS: CONSOLA (laptop) ==================
+   Flujo:  Comenzar → la gente vota → Cerrar y revelar → Siguiente categoría …
+   El estado vive en el servidor (activa / ultima / revelados): si sales o recargas, retoma donde se quedó.
+   La consola manda lo que debe verse a la ventana del proyector (#pantalla) por localStorage. */
+var CER = { fase: 'intro', i: 0, ganador: null, empatados: [], ocupado: false, timer: null, seq: 0, lead: false };
 
 function abrirCeremonia() {
-  $('cer').style.display = 'flex';
-  try { document.documentElement.requestFullscreen(); } catch (e) {}
+  $('cer').style.display = 'block';
+  document.body.style.overflow = 'hidden';
   CER.ocupado = false;
-  $('cer-mid').innerHTML = '<div class="cer-sub">Cargando…</div>';
-  $('cer-main').style.display = 'none';
+  $('con').innerHTML = '<div class="card center mut">Cargando…</div>';
   refrescarInit().then(cerSync);
   clearInterval(CER.timer);
   CER.timer = setInterval(function () { if (CER.fase === 'votando' && !CER.ocupado) cerSync(); }, 4000);
@@ -655,17 +675,24 @@ function abrirCeremonia() {
 
 function cerrarCer() {
   $('cer').style.display = 'none';
+  document.body.style.overflow = '';
   clearInterval(CER.timer);
-  try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
   cargarAdmin();
+}
+
+function abrirProyector() {
+  var w = window.open(location.href.split('#')[0] + '#pantalla', 'pg_pantalla', 'width=1280,height=720');
+  if (!w) toast('Permite las ventanas emergentes para abrir la pantalla del proyector');
+  setTimeout(function () { emitir(false); }, 800);
 }
 
 function tieneRev(rev, id) { return !!rev && Object.prototype.hasOwnProperty.call(rev, id); }
 
 function cerSync() {
-  return api('progreso').then(function (P) {
-    S.prog = P;
+  return Promise.all([api('progreso'), api('admin', { key: S.adminKey })]).then(function (r) {
+    var P = r[0]; S.prog = P; S.admin = r[1];
     var cats = S.init.categorias, ai = idxCat(P.activa), ui = idxCat(P.ultima), rev = P.revelados || {};
+    if (CER.ocupado || CER.fase === 'empate') { pintarCer(false); return; }
     if (P.estado !== 'abierta') CER.fase = 'fin';
     else if (ai >= 0) { CER.i = ai; CER.fase = 'votando'; }
     else if (ui >= 0 && !tieneRev(rev, cats[ui].id)) { CER.i = ui; CER.fase = 'listo'; }
@@ -675,71 +702,111 @@ function cerSync() {
   }).catch(function (e) { toast(e.message); });
 }
 
+function textoMain() {
+  var N = S.init.categorias.length, f = CER.fase;
+  if (f === 'intro') return '▶ Comenzar: primera categoría';
+  if (f === 'votando') return '🔒 Cerrar votación y revelar';
+  if (f === 'listo') return '🥁 Revelar ganador';
+  if (f === 'ganador') {
+    if (CER.i >= N - 1) return '🎉 Terminar premiación';
+    if (CER.i + 1 === N - 1) return '🎬 Y para cerrar esta premiación, la última categoría es…';
+    return '▶ Siguiente categoría';
+  }
+  return '';
+}
+
 function pintarCer(animar) {
-  var cats = S.init.categorias, N = cats.length, c = cats[CER.i], P = S.prog || { personas: [], revelados: {} };
-  var mid = '', main = '';
-  if (CER.fase === 'intro' || CER.fase === 'fin') {
-    $('cer-n').textContent = '';
-    $('cer-cat').textContent = '🏆 Premios Godínez';
-    $('cer-desc').textContent = CER.fase === 'intro' ? N + ' categorías' : '¡Gracias por participar!';
+  var cats = S.init.categorias, N = cats.length, c = cats[CER.i], P = S.prog || { personas: [], revelados: {} }, A = S.admin;
+  var res = A ? calcular(cats, A.conteo, A.overrides, A.revelados) : [];
+  var est = { intro: 'LISTO PARA COMENZAR', votando: '🟢 VOTANDO', listo: '🔒 VOTACIÓN CERRADA', empate: '⚖️ EMPATE', drum: '🥁 REDOBLE EN PANTALLA',
+    sorteo: '🎲 SORTEANDO EN PANTALLA', ganador: '🏆 GANADOR EN PANTALLA', fin: '🎉 PREMIACIÓN TERMINADA' }[CER.fase];
+  var L = '<span class="con-est">' + est + '</span>';
+  if (CER.fase === 'intro') {
+    L += '<div class="paso-t">🏆 Premios Godínez</div><div class="mut">' + N + ' categorías · ' + P.personas.length + ' participantes</div>' +
+      '<div class="hint">1) Toca <b>📺 Abrir pantalla del proyector</b>.<br>2) Arrastra esa ventana al proyector y dale doble clic (pantalla completa).<br>3) Aquí, en tu laptop, controlas todo.</div>';
+  } else if (CER.fase === 'fin') {
+    L += '<div class="paso-t">¡Premiación terminada!</div>';
   } else {
-    $('cer-n').textContent = 'Categoría ' + (CER.i + 1) + ' de ' + N;
-    $('cer-cat').textContent = c.nombre;
-    $('cer-desc').textContent = c.descripcion || '';
+    L += '<div class="paso-n">CATEGORÍA ' + (CER.i + 1) + ' DE ' + N + (CER.i === N - 1 ? ' · ÚLTIMA' : '') + '</div><div class="paso-t">' + esc(c.nombre) + '</div>' +
+      (c.descripcion ? '<div class="paso-d">' + esc(c.descripcion) + '</div>' : '');
+    if (CER.fase === 'votando') {
+      var ya = P.personas.filter(function (p) { return p.votadas.indexOf(c.id) >= 0; });
+      var falt = P.personas.filter(function (p) { return p.votadas.indexOf(c.id) < 0; });
+      L += '<div class="con-big">' + ya.length + ' / ' + P.personas.length + '</div><div class="mut">ya votaron</div>' +
+        '<div class="bar"><i style="width:' + (P.personas.length ? ya.length / P.personas.length * 100 : 0) + '%"></i></div>' +
+        (falt.length ? '<div class="mut sm" style="margin-top:8px">Faltan: ' + falt.map(function (p) { return esc(p.nombre); }).join(', ') + '</div>'
+                     : '<div style="margin-top:8px;color:var(--ok)">✓ Ya votaron todos</div>');
+    } else if (CER.fase === 'empate') {
+      L += '<div style="margin-top:12px;font-size:18px">Empate entre: <b>' + CER.empatados.map(function (id) { return esc(nombre(id)); }).join(', ') + '</b></div>' +
+        '<button class="btn con-main" id="con-azar">🎲 Desempatar al azar</button>' +
+        '<div class="mut sm" style="margin-top:12px">o elige tú al ganador:</div><div class="con-emp">' +
+        CER.empatados.map(function (id) { return '<button class="btn sec sm" data-emp="' + esc(id) + '">' + esc(nombre(id)) + '</button>'; }).join('') + '</div>';
+    } else if (CER.fase === 'ganador') {
+      L += '<div style="margin-top:14px;font-size:24px">🏆 <b style="color:var(--gold)">' + esc(CER.ganador ? nombre(CER.ganador) : 'Sin votos') + '</b></div>';
+    } else if (CER.fase === 'drum' || CER.fase === 'sorteo') {
+      L += '<div style="margin-top:14px;font-size:20px" class="mut">Revelando en el proyector…</div>';
+    } else if (CER.fase === 'listo') {
+      L += '<div style="margin-top:14px" class="mut">La votación de esta categoría ya cerró.</div>';
+    }
   }
-  switch (CER.fase) {
-    case 'intro':
-      mid = '<div class="cer-big">🎤</div><div class="cer-sub">Saquen sus celulares y entren a votar</div>';
-      main = '▶ Abrir categoría 1: ' + cats[0].nombre;
-      break;
-    case 'votando':
-      var ps = P.personas, ya = ps.filter(function (p) { return p.votadas.indexOf(c.id) >= 0; });
-      var falt = ps.filter(function (p) { return p.votadas.indexOf(c.id) < 0; });
-      mid = '<div class="cer-big">' + ya.length + ' / ' + ps.length + '</div><div class="cer-sub">ya votaron</div>' +
-        '<div class="bar cer-bar"><i style="width:' + (ps.length ? ya.length / ps.length * 100 : 0) + '%"></i></div>' +
-        (falt.length ? '<div class="cer-faltan">Faltan: ' + falt.map(function (p) { return esc(p.nombre); }).join(' · ') + '</div>'
-                     : '<div class="cer-faltan" style="color:var(--ok)">✓ ¡Ya votaron todos!</div>');
-      main = '🔒 Cerrar votación y revelar';
-      break;
-    case 'listo':
-      mid = '<div class="cer-sub">Votación cerrada</div>';
-      main = '🥁 Revelar ganador';
-      break;
-    case 'empate':
-      mid = '<div class="cer-big" style="font-size:clamp(40px,8vw,80px)">¡Empate! 😱</div><div class="cer-sub">¿Quién se lo lleva?</div><div class="cer-emp">' +
-        CER.empatados.map(function (id) { return '<button class="btn sec" data-emp="' + esc(id) + '">' + esc(nombre(id)) + '</button>'; }).join('') +
-        '<button class="btn sec" data-emp="__azar">🎲 Al azar</button></div>';
-      break;
-    case 'drum':
-      mid = '<div id="cer-win" class="drum">🥁 Y el premio es para…</div>';
-      break;
-    case 'ganador':
-      mid = '<div id="cer-win">' + esc(CER.ganador ? nombre(CER.ganador) : 'Sin votos') + '</div>';
-      main = CER.i < N - 1 ? '▶ Abrir categoría ' + (CER.i + 2) + ': ' + cats[CER.i + 1].nombre : '🎉 Terminar premiación';
-      break;
-    case 'fin':
-      var rev = P.revelados || {};
-      mid = '<div class="cer-lista">' + cats.map(function (k, i) {
-        return '<div><span>' + (i + 1) + '. ' + esc(k.nombre) + '</span><b>' + (tieneRev(rev, k.id) ? esc(rev[k.id] ? nombre(rev[k.id]) : '—') : '—') + '</b></div>';
-      }).join('') + '</div>';
-      break;
+  var tm = textoMain();
+  if (tm) L += '<button class="btn con-main" id="con-main"' + (CER.ocupado ? ' disabled' : '') + '>' + esc(tm) + '</button><div class="mut sm center" style="margin-top:6px">Atajo: barra espaciadora</div>';
+
+  // Columna derecha: cómo va (solo en la laptop)
+  var R = '';
+  var r = (CER.fase !== 'intro' && CER.fase !== 'fin') ? res[CER.i] : null;
+  if (r) {
+    R += '<h2>📊 Cómo va <span class="mut sm">(solo tú lo ves)</span></h2>';
+    if (!r.ranking.length) R += '<div class="mut">Aún no hay votos.</div>';
+    r.ranking.slice(0, 8).forEach(function (x, k) {
+      var n = esc(nombre(x.id));
+      R += '<div class="' + (x.id === r.ganador ? 'rk win' : 'rk') + '"><span><span class="rk-n">' + (k + 1) + '.</span>' +
+        (x.yaGano && x.id !== r.ganador ? '<s>' + n + '</s> <span class="mut sm">ya ganó</span>' : n + (x.id === r.ganador ? ' 🏆' : '')) +
+        '</span><span>' + x.votos + '</span></div>';
+    });
+    if (r.empate && !r.revelado && !r.override) R += '<div class="hint" style="color:#ffb3a8">⚖️ Ahorita hay empate: ' + r.empatados.map(function (id) { return esc(nombre(id)); }).join(', ') + '</div>';
+    else if (r.saltado && !r.revelado) R += '<div class="hint">Por la regla de reparto gana el ' + r.motivo.replace('Sube el ', '') + ' (los de arriba ya ganaron).</div>';
   }
-  $('cer-mid').innerHTML = mid;
-  $('cer-main').textContent = main;
-  $('cer-main').style.display = main ? '' : 'none';
-  $('cer-main').disabled = CER.ocupado;
-  if (CER.fase === 'ganador') {
-    var w = $('cer-win');
-    if (animar) { requestAnimationFrame(function () { requestAnimationFrame(function () { w.className = 'show'; }); }); confeti(); }
-    else w.className = 'show';
-  }
+  var rev = (A && A.revelados) || {}, ganados = cats.filter(function (k) { return tieneRev(rev, k.id); });
+  R += '<h2 style="margin-top:16px">🏆 Ganadores revelados</h2><div class="gan-list">' +
+    (ganados.length ? ganados.map(function (k) { return '<div><span>' + esc(k.nombre) + '</span><b>' + esc(rev[k.id] ? nombre(rev[k.id]) : '—') + '</b></div>'; }).join('')
+                    : '<div class="mut">Ninguno todavía</div>') + '</div>';
+
+  $('con').innerHTML = '<div class="con-top"><b>🎤 Consola del maestro de ceremonias</b><span class="row" style="gap:8px">' +
+    '<button class="btn sec sm" id="con-proy">📺 Abrir pantalla del proyector</button><button class="btn sec sm" id="con-x">✕ Salir</button></span></div>' +
+    '<div class="con-grid"><div class="card">' + L + '</div><div class="card">' + R + '</div></div>';
+
+  $('con-proy').onclick = abrirProyector;
+  $('con-x').onclick = cerrarCer;
+  if ($('con-main')) $('con-main').onclick = cerMain;
+  if ($('con-azar')) $('con-azar').onclick = function () {
+    cerAnunciar(CER.empatados[Math.floor(Math.random() * CER.empatados.length)], true);
+  };
   Array.prototype.forEach.call(document.querySelectorAll('[data-emp]'), function (b) {
-    b.onclick = function () {
-      var id = b.getAttribute('data-emp');
-      if (id === '__azar') id = CER.empatados[Math.floor(Math.random() * CER.empatados.length)];
-      cerAnunciar(id);
-    };
+    b.onclick = function () { cerAnunciar(b.getAttribute('data-emp'), false); };
   });
+  emitir(animar);
+}
+
+/* Lo que ve el público: se manda a la ventana del proyector */
+function emitir(animar) {
+  if (!S.init) return;
+  var cats = S.init.categorias, c = cats[CER.i], P = S.prog || { personas: [], revelados: {} };
+  var B = { fase: CER.fase, seq: ++CER.seq, anim: !!animar, lead: CER.lead, n: CER.i + 1, N: cats.length,
+            url: location.href.split('#')[0], t: Date.now() };
+  if (c) { B.cat = c.nombre; B.desc = c.descripcion || ''; }
+  if (CER.fase === 'votando') {
+    B.total = P.personas.length;
+    B.ya = P.personas.filter(function (p) { return p.votadas.indexOf(c.id) >= 0; }).length;
+    B.faltan = P.personas.filter(function (p) { return p.votadas.indexOf(c.id) < 0; }).map(function (p) { return p.nombre; });
+  }
+  if (CER.fase === 'ganador' || CER.fase === 'sorteo') B.ganador = CER.ganador ? nombre(CER.ganador) : 'Sin votos';
+  if (CER.fase === 'empate' || CER.fase === 'sorteo') B.empatados = CER.empatados.map(nombre);
+  if (CER.fase === 'fin') {
+    var rev = P.revelados || {};
+    B.lista = cats.map(function (k) { return [k.nombre, tieneRev(rev, k.id) && rev[k.id] ? nombre(rev[k.id]) : '—']; });
+  }
+  store('pg_cer', B);
 }
 
 function cerMain() {
@@ -759,7 +826,9 @@ function cerMain() {
 function cerFallo(e) { CER.ocupado = false; toast(e.message); cerSync(); }
 
 function cerAbrir(i) {
-  CER.ocupado = true; $('cer-main').disabled = true;
+  var N = S.init.categorias.length;
+  CER.ocupado = true; if ($('con-main')) $('con-main').disabled = true;
+  CER.lead = (i === N - 1 && N > 1);
   api('setActiva', { key: S.adminKey, categoria: S.init.categorias[i].id })
     .then(function () { CER.ocupado = false; return cerSync(); }).catch(cerFallo);
 }
@@ -773,32 +842,134 @@ function cerTerminar() {
 
 function cerRevelar() {
   var cats = S.init.categorias, c = cats[CER.i];
-  CER.ocupado = true; $('cer-main').disabled = true;
+  CER.ocupado = true; if ($('con-main')) $('con-main').disabled = true;
   var cierre = (S.prog && S.prog.activa === c.id) ? api('setActiva', { key: S.adminKey, categoria: '' }) : Promise.resolve();
   cierre.then(function () { return api('admin', { key: S.adminKey }); }).then(function (A) {
-    S.admin = A;
+    S.admin = A; CER.lead = false;
     var r = calcular(cats, A.conteo, A.overrides, A.revelados)[CER.i];
     if (r.empate && !r.override) {
       CER.fase = 'empate'; CER.empatados = r.empatados; CER.ocupado = false; pintarCer(false); return;
     }
-    cerAnunciar(r.ganador);
+    cerAnunciar(r.ganador, false);
   }).catch(cerFallo);
 }
 
-function cerAnunciar(g) {
+function cerAnunciar(g, azar) {
   var c = S.init.categorias[CER.i];
-  CER.ocupado = true; CER.fase = 'drum'; pintarCer(false);
+  CER.ocupado = true; CER.ganador = g || null; CER.fase = azar ? 'sorteo' : 'drum'; pintarCer(false);
   var guardar = api('revelar', { key: S.adminKey, categoria: c.id, ganador: g || '' });
-  var redoble = new Promise(function (res) { setTimeout(res, 2400); });
-  Promise.all([guardar, redoble]).then(function () {
+  var espera = new Promise(function (res) { setTimeout(res, azar ? 3600 : 2400); });
+  Promise.all([guardar, espera]).then(function () {
     S.prog.revelados = S.prog.revelados || {}; S.prog.revelados[c.id] = g || '';
-    CER.fase = 'ganador'; CER.ganador = g || null; CER.ocupado = false; pintarCer(true);
-  }).catch(function (e) { CER.ocupado = false; toast('No se guardó el ganador: ' + e.message); cerSync(); });
+    if (S.admin) { S.admin.revelados = S.admin.revelados || {}; S.admin.revelados[c.id] = g || ''; }
+    CER.fase = 'ganador'; CER.ocupado = false; pintarCer(true);
+  }).catch(function (e) { CER.ocupado = false; CER.fase = 'empate'; toast('No se guardó el ganador: ' + e.message); cerSync(); });
 }
 
-function confeti() {
-  var em = ['🎉', '✨', '🏆', '🎊', '⭐'], box = $('cer');
-  for (var k = 0; k < 40; k++) {
+document.addEventListener('keydown', function (e) {
+  if ($('cer').style.display !== 'block') return;
+  if (e.key === ' ' && $('con-main') && !$('con-main').disabled && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); cerMain(); }
+});
+
+/* ================== PANTALLA DEL PROYECTOR (#pantalla) ==================
+   No tiene botones ni muestra conteos: solo refleja lo que manda la consola. */
+var PY = { leadDone: {}, leadHasta: 0, rul: null, ultSeq: 0 };
+
+function modoPantalla() {
+  document.body.classList.add('proy');
+  $('proy').style.display = 'flex';
+  document.title = 'Premios Godínez · Pantalla';
+  pintarPantalla(store('pg_cer'), true);
+  window.addEventListener('storage', function (e) { if (e.key === 'pg_cer') pintarPantalla(store('pg_cer'), false); });
+  $('proy').ondblclick = function () {
+    try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (er) {}
+  };
+  setTimeout(function () { $('py-hint').style.opacity = 0; }, 6000);
+}
+
+function pintarPantalla(B, inicial) {
+  var n = $('py-n'), cat = $('py-cat'), d = $('py-desc'), mid = $('py-mid');
+  if (!B) {
+    n.textContent = ''; cat.textContent = '🏆 Premios Godínez'; d.textContent = '';
+    mid.innerHTML = '<div class="py-sub">Esperando al maestro de ceremonias…</div>';
+    return;
+  }
+  if (Date.now() < PY.leadHasta) return; // mostrando la frase de la última categoría
+  if (B.lead && B.fase === 'votando' && !PY.leadDone[B.n]) {
+    PY.leadDone[B.n] = 1;
+    PY.leadHasta = Date.now() + 3500;
+    n.textContent = ''; cat.textContent = ''; d.textContent = '';
+    Array.prototype.forEach.call(document.querySelectorAll('#proy .conf'), function (x) { x.remove(); });
+    mid.innerHTML = '<div class="py-lead">Y para cerrar esta premiación,<br>la última categoría es…</div>';
+    setTimeout(function () { PY.leadHasta = 0; pintarPantalla(store('pg_cer'), false); }, 3500);
+    return;
+  }
+  clearInterval(PY.rul);
+  if (B.fase === 'intro' || B.fase === 'fin') {
+    n.textContent = ''; cat.textContent = '🏆 Premios Godínez';
+    d.textContent = B.fase === 'intro' ? '' : '¡Gracias por participar!';
+  } else {
+    n.textContent = 'Categoría ' + B.n + ' de ' + B.N;
+    cat.textContent = B.cat || '';
+    d.textContent = B.desc || '';
+  }
+  var h = '';
+  switch (B.fase) {
+    case 'intro':
+      h = '<div class="py-big">🎤</div><div class="py-sub">Saquen sus celulares y entren a votar</div>' +
+        (/^https?:/.test(B.url) ? '<div class="py-sub" style="color:var(--gold);margin-top:2vh">' + esc(B.url.replace(/^https?:\/\//, '')) + '</div>' : '');
+      break;
+    case 'votando':
+      h = '<div class="py-big">' + B.ya + ' / ' + B.total + '</div><div class="py-sub">ya votaron</div>' +
+        '<div class="bar py-bar"><i style="width:' + (B.total ? B.ya / B.total * 100 : 0) + '%"></i></div>' +
+        (B.faltan.length ? '<div class="py-faltan">Faltan: ' + B.faltan.map(esc).join(' · ') + '</div>'
+                         : '<div class="py-faltan" style="color:var(--ok)">✓ ¡Ya votaron todos!</div>');
+      break;
+    case 'listo':
+      h = '<div class="py-sub">Votación cerrada</div>';
+      break;
+    case 'empate':
+      h = '<div class="py-big" style="font-size:clamp(50px,9vw,120px)">¡Empate! 😱</div><div class="py-emp">' +
+        B.empatados.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('<span class="mut">vs</span>') + '</div>';
+      break;
+    case 'drum':
+      h = '<div class="py-drum">🥁 Y el premio es para…</div>';
+      break;
+    case 'sorteo':
+      h = '<div class="py-sub">🎲 Desempate al azar…</div><div class="py-rul" id="py-rul"></div>';
+      break;
+    case 'ganador':
+      h = '<div class="py-win" id="py-win">' + esc(B.ganador) + '</div>';
+      break;
+    case 'fin':
+      h = '<div class="py-lista">' + (B.lista || []).map(function (x, i) {
+        return '<div><span>' + (i + 1) + '. ' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></div>';
+      }).join('') + '</div>';
+      break;
+  }
+  mid.innerHTML = h;
+  if (B.fase === 'ganador') {
+    var w = $('py-win');
+    if (B.anim && !inicial && B.seq !== PY.ultSeq) {
+      requestAnimationFrame(function () { requestAnimationFrame(function () { w.classList.add('show'); }); });
+      confeti($('proy'));
+    } else w.classList.add('show');
+  }
+  if (B.fase === 'sorteo') {
+    var nombres = B.empatados, k = 0, paso = 70, t0 = Date.now(), el = $('py-rul');
+    var girar = function () {
+      el.textContent = nombres[k++ % nombres.length];
+      if (Date.now() - t0 < 2900) { paso *= 1.12; PY.rul = setTimeout(girar, paso); }
+      else el.textContent = B.ganador;
+    };
+    girar();
+  }
+  PY.ultSeq = B.seq;
+}
+
+function confeti(box) {
+  var em = ['🎉', '✨', '🏆', '🎊', '⭐'];
+  for (var k = 0; k < 50; k++) {
     var s = document.createElement('span');
     s.className = 'conf';
     s.textContent = em[k % em.length];
@@ -806,16 +977,9 @@ function confeti() {
     s.style.animationDuration = (2 + Math.random() * 2.5) + 's';
     s.style.animationDelay = Math.random() * .6 + 's';
     box.appendChild(s);
-    setTimeout((function (n) { return function () { n.remove(); }; })(s), 5500);
+    setTimeout((function (x) { return function () { x.remove(); }; })(s), 5500);
   }
 }
-$('cer-main').onclick = cerMain;
-$('cer-x').onclick = cerrarCer;
-document.addEventListener('keydown', function (e) {
-  if ($('cer').style.display !== 'flex') return;
-  if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); if ($('cer-main').style.display !== 'none') cerMain(); }
-  if (e.key === 'Escape') cerrarCer();
-});
 
 /* ================== MODO DEMO (sin servidor) ================== */
 var Demo = {
