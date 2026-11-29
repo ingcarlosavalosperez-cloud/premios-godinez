@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Premios Godínez · v1.5</title>
-<!-- Premios Godínez — Frontend v1.5
+<title>Premios · v1.7</title>
+<!-- Premiación para eventos — Frontend v1.7   (antes "Premios Godínez")
+     v1.7: nombre de la premiación configurable (EVENTO.titulo) y fecha de fin (EVENTO.hasta):
+           al pasar la fecha, votantes y proyector ven "Evento terminado" + botón de WhatsApp (CONTACTO).
+     v1.6: pantalla del proyector: tecla F = pantalla completa (sin barras); el cursor se oculta solo.
      v1.5: consola del maestro de ceremonias (laptop) + pantalla del proyector (#pantalla) sincronizadas;
            conteo en vivo solo en la consola; desempate al azar con ruleta; "Siguiente categoría" / "la última categoría es…".
      v1.4: ceremonia en vivo (abrir → votan → revelar → siguiente); ganadores revelados quedan congelados.
@@ -20,7 +23,9 @@ body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;b
 /* Encabezado compacto */
 .top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 12px 8px}
 .top-row{display:flex;align-items:center;justify-content:space-between;gap:8px;max-width:720px;margin:0 auto}
-.logo{font-size:17px;font-weight:800;color:var(--gold);white-space:nowrap}
+.logo{font-size:16px;font-weight:800;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.tabs{flex:none}
+@media(max-width:400px){.logo{font-size:14px}.tabs button{padding:6px 7px;font-size:12px}}
 .tabs{display:flex;gap:4px}
 .tabs button{background:transparent;border:1px solid var(--line);color:var(--mut);padding:6px 9px;border-radius:8px;font-size:13px;font-weight:600}
 .tabs button.on{background:var(--gold);color:#1a1408;border-color:var(--gold)}
@@ -76,6 +81,16 @@ textarea{font-size:13px;min-height:160px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#000;color:#fff;padding:12px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:99;max-width:90vw;text-align:center}
 #toast.on{opacity:.95}
 footer{text-align:center;color:#5f5546;font-size:12px;padding:20px}
+/* Evento terminado */
+body.fin .top,body.fin main,body.fin footer,body.fin #proy{display:none!important}
+#finEv{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px 20px;max-width:560px;margin:0 auto}
+#finEv .fe1{font-size:64px}
+#finEv h1{color:var(--gold);font-size:28px;margin:8px 0 4px}
+#finEv .fe2{font-size:17px;color:#d8cdb9;margin-bottom:22px}
+#finEv .fe3{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;font-size:16px;line-height:1.45}
+#finEv .fe3 b{color:var(--gold)}
+.wa{display:inline-flex;align-items:center;gap:10px;margin-top:16px;background:#25D366;color:#fff;font-weight:800;font-size:19px;padding:14px 22px;border-radius:14px;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.wa svg{width:26px;height:26px}
 /* Admin */
 .ctrl-act{font-size:20px;font-weight:800;color:var(--gold);margin:4px 0}
 /* Editor */
@@ -103,6 +118,7 @@ details>summary{cursor:pointer;font-size:16px;padding:2px 0}
 .gan-list b{color:var(--gold)}
 /* Pantalla del proyector (#pantalla) */
 body.proy .top,body.proy main,body.proy footer{display:none}
+#proy.sin-cursor,#proy.sin-cursor *{cursor:none}
 #proy{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4vh 4vw;background:radial-gradient(circle at 50% 35%,#3a2c10 0,#14110d 65%);overflow:hidden;cursor:default}
 #py-n{color:var(--mut);letter-spacing:3px;text-transform:uppercase;font-size:clamp(14px,1.8vw,22px)}
 #py-cat{font-size:clamp(34px,7vw,92px);color:var(--gold);font-weight:900;margin:1.5vh 0 .5vh;line-height:1.05}
@@ -130,7 +146,7 @@ body.proy .top,body.proy main,body.proy footer{display:none}
 <body>
 <div class="top">
   <div class="top-row">
-    <div class="logo">🏆 Premios Godínez<span class="demo" id="demo" style="display:none">DEMO</span></div>
+    <div class="logo">🏆 <span class="ttl"></span><span class="demo" id="demo" style="display:none">DEMO</span></div>
     <div class="tabs">
       <button data-tab="votar" class="on">Votar</button>
       <button data-tab="faltan">¿Quién falta?</button>
@@ -143,7 +159,16 @@ body.proy .top,body.proy main,body.proy footer{display:none}
   <section id="v-faltan" style="display:none"></section>
   <section id="v-admin" style="display:none"></section>
 </main>
-<footer>Premios Godínez · v1.5</footer>
+<div id="finEv" style="display:none">
+  <div class="fe1">🏆</div>
+  <h1 id="feT"></h1>
+  <div class="fe2" id="feS"></div>
+  <div class="fe3">¿Quieres una <b>premiación así</b> para tu evento?<br>Fiestas de empresa, posadas, graduaciones, bodas, XV años…<br>
+    Votación desde el celular, conteo en vivo y revelación en pantalla grande.<br><br>Contacta a <b id="feName"></b><br>
+    <a class="wa" id="feWA" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 01-3.3-2.9c-.3-.4.3-.4.8-1.4a.5.5 0 000-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 00-.7.3 3 3 0 00-.9 2.2 5.2 5.2 0 001.1 2.7 11.8 11.8 0 004.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 001.8-1.2 2.2 2.2 0 00.1-1.3c0-.1-.2-.2-.4-.3z"/></svg>Enviar WhatsApp</a>
+  </div>
+</div>
+<footer><span class="ttl"></span> · v1.7</footer>
 
 <div id="cer"><div class="con" id="con"></div></div>
 <div id="proy">
@@ -151,14 +176,26 @@ body.proy .top,body.proy main,body.proy footer{display:none}
   <div id="py-cat"></div>
   <div id="py-desc"></div>
   <div id="py-mid"></div>
-  <div class="py-hint" id="py-hint">Doble clic = pantalla completa</div>
+  <div class="py-hint" id="py-hint">Presiona <b>F</b> para pantalla completa</div>
 </div>
 <div id="toast"></div>
 
 <script>
-/* ================== CONFIGURACIÓN ================== */
-var VERSION = '1.5';
-var API_URL = 'https://script.google.com/macros/s/AKfycby5hK-1MSAYzsil9U0decfroovag3-W7SGq-V8Qv40JfLqPJKgqWtyRBIhwJ341yXF2/exec'; // ← pega aquí la URL de tu Apps Script (termina en /exec). Vacío = modo demo.
+/* ===================== CONFIGURACIÓN DEL EVENTO (edita aquí) ===================== */
+var EVENTO = {
+  titulo: 'Premios Chamba 2026',            // nombre que se ve en celulares, consola y proyector
+  hasta:  '2026-12-05T06:00:00-06:00',      // después de esta fecha/hora (México, -06:00) se muestra "Evento terminado"
+  activo: true                              // false = cerrarlo ya, sin esperar la fecha
+};
+var CONTACTO = { nombre: 'Carlos Avalos', whatsapp: '524442249488' };   // 52 + 10 dígitos, sin espacios
+
+/* ================== CONFIGURACIÓN TÉCNICA ================== */
+var VERSION = '1.7';
+var TTL = EVENTO.titulo;
+function eventoTerminado() {
+  return EVENTO.activo === false || (!!EVENTO.hasta && Date.now() > Date.parse(EVENTO.hasta));
+}
+var API_URL = ''; // ← pega aquí la URL de tu Apps Script (termina en /exec). Vacío = modo demo.
 var POLL_VOTANTE = 6000;  // cada cuánto revisa el celular si ya se liberó otra categoría
 var POLL_PANEL = 8000;    // "¿Quién falta?" y panel admin
 
@@ -247,7 +284,28 @@ function calcular(cats, conteo, overrides, revelados) {
 }
 
 /* ================== ARRANQUE ================== */
+function aplicarTitulo() {
+  Array.prototype.forEach.call(document.querySelectorAll('.ttl'), function (el) { el.textContent = TTL; });
+  document.title = TTL;
+}
+
+function mostrarFin() {
+  clearInterval(S.poll); clearInterval(S.timer);
+  document.body.classList.add('fin');
+  $('finEv').style.display = 'flex';
+  $('feT').textContent = '¡Gracias por participar!';
+  $('feS').textContent = 'Los ' + TTL + ' ya terminaron.';
+  $('feName').textContent = CONTACTO.nombre;
+  var msg = 'Hola ' + CONTACTO.nombre.split(' ')[0] + ', participé en los "' + TTL + '" y me interesa una premiación así para mi evento.';
+  $('feWA').href = 'https://wa.me/' + CONTACTO.whatsapp + '?text=' + encodeURIComponent(msg);
+  document.title = 'Evento terminado · ' + TTL;
+}
+
 function arrancar() {
+  aplicarTitulo();
+  // Pasada la fecha: votantes y proyector ven el mensaje de contacto. El panel #admin sigue funcionando para consultar resultados.
+  if (eventoTerminado() && location.hash !== '#admin') return mostrarFin();
+  if (eventoTerminado()) setTimeout(function () { toast('⏰ El evento ya terminó: los participantes ven el mensaje de contacto'); }, 800);
   if (location.hash === '#pantalla') return modoPantalla();
   if (location.hash === '#admin') $('tab-admin').style.display = '';
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
@@ -287,6 +345,7 @@ function refrescarInit() {
 
 /* Consulta ligera: ¿cambió la categoría abierta? */
 function revisarEstado() {
+  if (eventoTerminado()) return mostrarFin();
   if (!S.sesion || S.votando || document.hidden) return;
   api('estado').then(function (d) {
     var cambio = d.activa !== S.init.activa || d.estado !== S.init.estado;
@@ -722,8 +781,8 @@ function pintarCer(animar) {
     sorteo: '🎲 SORTEANDO EN PANTALLA', ganador: '🏆 GANADOR EN PANTALLA', fin: '🎉 PREMIACIÓN TERMINADA' }[CER.fase];
   var L = '<span class="con-est">' + est + '</span>';
   if (CER.fase === 'intro') {
-    L += '<div class="paso-t">🏆 Premios Godínez</div><div class="mut">' + N + ' categorías · ' + P.personas.length + ' participantes</div>' +
-      '<div class="hint">1) Toca <b>📺 Abrir pantalla del proyector</b>.<br>2) Arrastra esa ventana al proyector y dale doble clic (pantalla completa).<br>3) Aquí, en tu laptop, controlas todo.</div>';
+    L += '<div class="paso-t">🏆 ' + esc(TTL) + '</div><div class="mut">' + N + ' categorías · ' + P.personas.length + ' participantes</div>' +
+      '<div class="hint">1) Toca <b>📺 Abrir pantalla del proyector</b>.<br>2) Arrastra esa ventana al proyector, da clic en ella y presiona <b>F</b> (pantalla completa).<br>3) Aquí, en tu laptop, controlas todo.</div>';
   } else if (CER.fase === 'fin') {
     L += '<div class="paso-t">¡Premiación terminada!</div>';
   } else {
@@ -878,19 +937,41 @@ var PY = { leadDone: {}, leadHasta: 0, rul: null, ultSeq: 0 };
 function modoPantalla() {
   document.body.classList.add('proy');
   $('proy').style.display = 'flex';
-  document.title = 'Premios Godínez · Pantalla';
+  document.title = TTL + ' · Pantalla';
+  setInterval(function () { if (eventoTerminado()) mostrarFin(); }, 60000);
   pintarPantalla(store('pg_cer'), true);
   window.addEventListener('storage', function (e) { if (e.key === 'pg_cer') pintarPantalla(store('pg_cer'), false); });
-  $('proy').ondblclick = function () {
-    try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (er) {}
+  // Pantalla completa real (sin barras de Chrome ni de Windows): tecla F o doble clic
+  var toggleFull = function () {
+    try {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    } catch (er) {}
   };
-  setTimeout(function () { $('py-hint').style.opacity = 0; }, 6000);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFull(); }
+  });
+  $('proy').ondblclick = toggleFull;
+  document.addEventListener('fullscreenchange', function () {
+    var h = $('py-hint');
+    h.innerHTML = document.fullscreenElement ? 'F = salir de pantalla completa' : 'Presiona <b>F</b> para pantalla completa';
+    h.style.opacity = 1;
+    clearTimeout(PY.hintT); PY.hintT = setTimeout(function () { h.style.opacity = 0; }, 3000);
+  });
+  // El cursor se esconde si no se mueve el mouse
+  var tCursor;
+  document.addEventListener('mousemove', function () {
+    $('proy').classList.remove('sin-cursor');
+    clearTimeout(tCursor);
+    tCursor = setTimeout(function () { $('proy').classList.add('sin-cursor'); }, 2000);
+  });
+  PY.hintT = setTimeout(function () { $('py-hint').style.opacity = 0; }, 8000);
 }
 
 function pintarPantalla(B, inicial) {
   var n = $('py-n'), cat = $('py-cat'), d = $('py-desc'), mid = $('py-mid');
   if (!B) {
-    n.textContent = ''; cat.textContent = '🏆 Premios Godínez'; d.textContent = '';
+    n.textContent = ''; cat.textContent = '🏆 ' + TTL; d.textContent = '';
     mid.innerHTML = '<div class="py-sub">Esperando al maestro de ceremonias…</div>';
     return;
   }
@@ -906,7 +987,7 @@ function pintarPantalla(B, inicial) {
   }
   clearInterval(PY.rul);
   if (B.fase === 'intro' || B.fase === 'fin') {
-    n.textContent = ''; cat.textContent = '🏆 Premios Godínez';
+    n.textContent = ''; cat.textContent = '🏆 ' + TTL;
     d.textContent = B.fase === 'intro' ? '' : '¡Gracias por participar!';
   } else {
     n.textContent = 'Categoría ' + B.n + ' de ' + B.N;
