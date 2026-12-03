@@ -3,8 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Premios · v1.8</title>
-<!-- Premiación para eventos — Frontend v1.8   (antes "Premios Godínez")
+<title>Premios · v1.9</title>
+<!-- Premiación para eventos — Frontend v1.9   (antes "Premios Godínez")
+     v1.9: nunca se queda en blanco: tiempo límite de conexión (15 s) con botón Reintentar,
+           y si el celular tiene un error de código se muestra en pantalla.
      v1.8: nombre y estilo (5 temas de color) editables desde el panel admin y guardados en el Sheet;
            aviso grande cuando la app está en MODO DEMO. Requiere Code.gs v1.4.
      v1.7: nombre de la premiación configurable (EVENTO.titulo) y fecha de fin (EVENTO.hasta):
@@ -157,7 +159,7 @@ body.proy .top,body.proy main,body.proy footer{display:none}
   </div>
 </div>
 <main>
-  <section id="v-votar"><div class="card center mut">Cargando…</div></section>
+  <section id="v-votar"><div class="card center mut" id="cargando">Cargando…<div class="sm" style="margin-top:6px">Si tarda más de 15 segundos, revisa tu conexión.</div></div></section>
   <section id="v-faltan" style="display:none"></section>
   <section id="v-admin" style="display:none"></section>
 </main>
@@ -170,7 +172,7 @@ body.proy .top,body.proy main,body.proy footer{display:none}
     <a class="wa" id="feWA" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 01-3.3-2.9c-.3-.4.3-.4.8-1.4a.5.5 0 000-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 00-.7.3 3 3 0 00-.9 2.2 5.2 5.2 0 001.1 2.7 11.8 11.8 0 004.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 001.8-1.2 2.2 2.2 0 00.1-1.3c0-.1-.2-.2-.4-.3z"/></svg>Enviar WhatsApp</a>
   </div>
 </div>
-<footer><span class="ttl"></span> · v1.8</footer>
+<footer><span class="ttl"></span> · v1.9</footer>
 
 <div id="cer"><div class="con" id="con"></div></div>
 <div id="proy">
@@ -183,6 +185,19 @@ body.proy .top,body.proy main,body.proy footer{display:none}
 <div id="toast"></div>
 
 <script>
+/* v1.9: si algo truena en este celular, mostrarlo en pantalla en lugar de dejarla en blanco */
+window.onerror = function (msg, src, line) {
+  try {
+    var box = document.getElementById('cargando');
+    if (!box) return;
+    box.innerHTML = '⚠️ Este celular no pudo abrir la app.<br><span class="sm">Toma captura y envíasela al organizador.</span>' +
+      '<div class="sm" style="margin-top:8px;word-break:break-all;opacity:.8">' + String(msg).replace(/[<>&]/g, '') + ' (línea ' + line + ')<br>' +
+      navigator.userAgent.replace(/[<>&]/g, '') + '</div>' +
+      '<button class="btn" style="margin-top:12px" onclick="location.reload()">Reintentar</button>';
+  } catch (e) {}
+};
+</script>
+<script>
 /* ===================== CONFIGURACIÓN DEL EVENTO (edita aquí) ===================== */
 var EVENTO = {
   titulo: 'Premios Chamba 2026',            // nombre por defecto (el que guardes en el panel admin tiene prioridad)
@@ -192,7 +207,7 @@ var EVENTO = {
 var CONTACTO = { nombre: 'Carlos Avalos', whatsapp: '524442249488' };   // 52 + 10 dígitos, sin espacios
 
 /* ================== CONFIGURACIÓN TÉCNICA ================== */
-var VERSION = '1.8';
+var VERSION = '1.9';
 var TTL = EVENTO.titulo;
 var TEMA = 'gala';
 
@@ -256,12 +271,23 @@ function sinAcentos(s) { return String(s).toLowerCase().normalize('NFD').replace
 function api(action, data) {
   var body = Object.assign({ action: action }, data || {});
   if (!API_URL) return new Promise(function (res) { res(Demo.handle(action, body)); });
-  return fetch(API_URL, {
+  var limite = new Promise(function (res, rej) {
+    setTimeout(function () {
+      rej(new Error('El servidor no respondió. Revisa tu internet; si estás en el Wi-Fi de la empresa, prueba con datos móviles.'));
+    }, 15000);
+  });
+  var peticion = fetch(API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(body)
   }).then(function (r) { return r.json(); })
     .then(function (j) { if (j && j.error) throw new Error(j.error); return j; });
+  return Promise.race([peticion, limite]).catch(function (e) {
+    if (e && /Failed to fetch|NetworkError|Load failed|network/i.test(e.message)) {
+      throw new Error('No hay conexión con el servidor. Revisa tu internet; si estás en el Wi-Fi de la empresa, prueba con datos móviles.');
+    }
+    throw e;
+  });
 }
 
 /* ================== REGLA DE GANADORES ==================
@@ -352,7 +378,8 @@ function arrancar() {
   }).then(function () {
     cambiarTab(location.hash === '#admin' ? 'admin' : 'votar');
   }).catch(function (e) {
-    $('v-votar').innerHTML = '<div class="card warn">⚠️ No se pudo conectar: ' + esc(e.message) + '<br><br>Revisa tu conexión y recarga la página.</div>';
+    $('v-votar').innerHTML = '<div class="card warn center">⚠️ No se pudo conectar<br><span class="sm">' + esc(e.message) + '</span><br>' +
+      '<button class="btn" style="margin-top:12px" onclick="location.reload()">Reintentar</button></div>';
   });
 }
 
