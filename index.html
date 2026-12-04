@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Premios · v1.9</title>
-<!-- Premiación para eventos — Frontend v1.9   (antes "Premios Godínez")
+<title>Premios · v2.0</title>
+<!-- Premiación para eventos — Frontend v2.0   (antes "Premios Godínez")
+     v2.0: ingreso anticipado ("¡Ya ingresaste!") y conteo de quién ya entró en panel, consola y proyector;
+           ganadores forzados quedan apartados para la regla de reparto; plan B: elegir ganador manualmente
+           desde la consola. Requiere Code.gs v1.5 para el conteo de ingresos.
      v1.9: nunca se queda en blanco: tiempo límite de conexión (15 s) con botón Reintentar,
            y si el celular tiene un error de código se muestra en pantalla.
      v1.8: nombre y estilo (5 temas de color) editables desde el panel admin y guardados en el Sheet;
@@ -172,7 +175,7 @@ body.proy .top,body.proy main,body.proy footer{display:none}
     <a class="wa" id="feWA" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 01-3.3-2.9c-.3-.4.3-.4.8-1.4a.5.5 0 000-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 00-.7.3 3 3 0 00-.9 2.2 5.2 5.2 0 001.1 2.7 11.8 11.8 0 004.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 001.8-1.2 2.2 2.2 0 00.1-1.3c0-.1-.2-.2-.4-.3z"/></svg>Enviar WhatsApp</a>
   </div>
 </div>
-<footer><span class="ttl"></span> · v1.9</footer>
+<footer><span class="ttl"></span> · v2.0</footer>
 
 <div id="cer"><div class="con" id="con"></div></div>
 <div id="proy">
@@ -207,7 +210,7 @@ var EVENTO = {
 var CONTACTO = { nombre: 'Carlos Avalos', whatsapp: '524442249488' };   // 52 + 10 dígitos, sin espacios
 
 /* ================== CONFIGURACIÓN TÉCNICA ================== */
-var VERSION = '1.9';
+var VERSION = '2.0';
 var TTL = EVENTO.titulo;
 var TEMA = 'gala';
 
@@ -297,10 +300,17 @@ function api(action, data) {
    Un ganador YA REVELADO queda congelado: no cambia aunque cambien los votos. */
 function calcular(cats, conteo, overrides, revelados) {
   var ganados = {};
+  // Los ganadores forzados (no revelados aún) quedan apartados: no pueden ganar OTRA categoría por votos
+  var apartados = {};
+  cats.forEach(function (c) {
+    var ov = overrides && overrides[c.id];
+    if (ov && !(revelados && Object.prototype.hasOwnProperty.call(revelados, c.id))) apartados[ov] = c.nombre;
+  });
   return cats.map(function (c) {
     var t = conteo[c.id] || {};
     var ranking = Object.keys(t).map(function (id) {
-      return { id: id, votos: t[id], yaGano: ganados[id] || null };
+      var ap = apartados[id] && apartados[id] !== c.nombre ? apartados[id] + ' (forzado)' : null;
+      return { id: id, votos: t[id], yaGano: ganados[id] || ap };
     }).sort(function (a, b) { return b.votos - a.votos || nombre(a.id).localeCompare(nombre(b.id), 'es'); });
     var r = { cat: c, ranking: ranking, ganador: null, motivo: '', empate: false, empatados: [], override: false, saltado: false };
     var ov = overrides && overrides[c.id];
@@ -417,6 +427,14 @@ function revisarEstado() {
   }).catch(function () {});
 }
 
+/* ================== INGRESOS (requiere Code.gs v1.5) ================== */
+function infoIngresos(personas) {
+  if (!personas.length || typeof personas[0].ingreso === 'undefined') return null;
+  var si = personas.filter(function (p) { return p.ingreso; });
+  var no = personas.filter(function (p) { return !p.ingreso; }).sort(byNombre);
+  return { si: si.length, total: personas.length, faltan: no };
+}
+
 /* ================== VOTAR (solo la categoría liberada) ================== */
 function renderVotar(nueva) {
   var el = $('v-votar'), I = S.init;
@@ -441,8 +459,14 @@ function renderVotar(nueva) {
     h += '<div class="card center"><div style="font-size:46px">🏆</div><h2>La votación terminó</h2><div class="mut">¡Gracias por votar! Atento a la ceremonia.</div></div>';
   } else if (ai < 0) {
     var alguno = Object.keys(S.misVotos).length > 0;
-    h += '<div class="card center"><div class="espera">⏳</div><h2>' + (alguno ? 'Esperando la siguiente categoría…' : 'Esperando la primera categoría…') + '</h2>' +
-      '<div class="mut">Deja esta pantalla abierta: la categoría aparecerá sola en cuanto se libere.</div></div>';
+    if (alguno) {
+      h += '<div class="card center"><div class="espera">⏳</div><h2>Esperando la siguiente categoría…</h2>' +
+        '<div class="mut">Deja esta pantalla abierta: la categoría aparecerá sola en cuanto se libere.</div></div>';
+    } else {
+      h += '<div class="card done center"><div style="font-size:46px">✅</div><h2>¡Ya ingresaste, ' + esc(nombre(yo).split(' ')[0]) + '!</h2>' +
+        '<div style="font-size:17px;margin:6px 0 10px">Espera a que se activen las votaciones.</div>' +
+        '<div class="mut sm">Deja esta pantalla abierta (o vuelve a abrir el link cuando empiece): la categoría aparecerá sola. No necesitas volver a poner tu PIN.</div></div>';
+    }
   } else {
     var c = cats[ai], v = S.misVotos[c.id] || '';
     var head = '<div class="paso-n">CATEGORÍA ' + (ai + 1) + ' DE ' + N + '</div><div class="paso-t">' + esc(c.nombre) + '</div>' +
@@ -528,6 +552,11 @@ function cargarFaltan() {
       listos = ps.filter(function (p) { return p.votadas.indexOf(c.id) >= 0; });
       faltan = ps.filter(function (p) { return p.votadas.indexOf(c.id) < 0; });
       titulo = '<div class="paso-n">CATEGORÍA ' + (ai + 1) + ' DE ' + cats.length + ' · ABIERTA</div><div class="paso-t">' + esc(c.nombre) + '</div>';
+    } else if (idxCat(d.ultima) < 0 && infoIngresos(ps)) {
+      // Antes de empezar: quién ya entró a la app
+      listos = ps.filter(function (p) { return p.ingreso; });
+      faltan = ps.filter(function (p) { return !p.ingreso; });
+      titulo = '<div class="paso-n">ANTES DE EMPEZAR · ¿QUIÉN YA ENTRÓ A LA APP?</div>';
     } else {
       // Sin categoría abierta: avance acumulado hasta la última liberada
       var hasta = idxCat(d.ultima), liberadas = cats.slice(0, hasta + 1).map(function (x) { return x.id; });
@@ -536,11 +565,11 @@ function cargarFaltan() {
       titulo = '<div class="paso-n">' + (liberadas.length ? 'EN PAUSA · ' + liberadas.length + ' DE ' + cats.length + ' CATEGORÍAS LIBERADAS' : 'AÚN NO SE LIBERA NINGUNA CATEGORÍA') + '</div>';
     }
     h += '<div class="card center">' + titulo + '<div class="big" style="margin-top:10px">' + listos.length + ' / ' + ps.length + '</div>' +
-      '<div class="mut">ya votaron</div><div class="bar"><i style="width:' + (ps.length ? listos.length / ps.length * 100 : 0) + '%"></i></div></div>';
+      '<div class="mut">' + (titulo.indexOf('ENTRÓ') >= 0 ? 'ya entraron' : 'ya votaron') + '</div><div class="bar"><i style="width:' + (ps.length ? listos.length / ps.length * 100 : 0) + '%"></i></div></div>';
     if (!faltan.length) h += '<div class="card done center"><div style="font-size:36px">🎉</div><b>¡Todos votaron!</b></div>';
     else h += '<div class="card"><h2>⏳ Faltan (' + faltan.length + ')</h2><div class="chips">' +
       faltan.map(function (p) { return '<span class="chip">' + esc(p.nombre) + '</span>'; }).join('') + '</div></div>';
-    if (listos.length) h += '<div class="card"><h2>✅ Ya votaron (' + listos.length + ')</h2><div class="chips">' +
+    if (listos.length) h += '<div class="card"><h2>✅ ' + (titulo.indexOf('ENTRÓ') >= 0 ? 'Ya entraron' : 'Ya votaron') + ' (' + listos.length + ')</h2><div class="chips">' +
       listos.map(function (p) { return '<span class="chip ok">' + esc(p.nombre) + '</span>'; }).join('') + '</div></div>';
     h += '<div class="mut sm center">Se actualiza solo</div>';
     $('v-faltan').innerHTML = h;
@@ -604,6 +633,11 @@ function pintarControl() {
   } else {
     h += '<div class="mut sm">⏸ Ninguna categoría abierta</div><div class="ctrl-act">' +
       (ui >= 0 ? 'Liberadas ' + (ui + 1) + ' de ' + N : 'Listo para empezar') + '</div>';
+  }
+  var ing = infoIngresos(ps);
+  if (ing) {
+    h += '<div class="hint"><b>📲 Ingresaron ' + ing.si + ' de ' + ing.total + '</b>' +
+      (ing.faltan.length ? '<br>Faltan por entrar: ' + ing.faltan.map(function (p) { return esc(p.nombre); }).join(', ') : ' — ¡ya entraron todos!') + '</div>';
   }
   if (abierta) {
     h += sig < N
@@ -814,7 +848,7 @@ function abrirCeremonia() {
   $('con').innerHTML = '<div class="card center mut">Cargando…</div>';
   refrescarInit().then(cerSync);
   clearInterval(CER.timer);
-  CER.timer = setInterval(function () { if (CER.fase === 'votando' && !CER.ocupado) cerSync(); }, 4000);
+  CER.timer = setInterval(function () { if ((CER.fase === 'votando' || CER.fase === 'intro') && !CER.ocupado) cerSync(); }, 4000);
 }
 
 function cerrarCer() {
@@ -867,6 +901,12 @@ function pintarCer(animar) {
   var L = '<span class="con-est">' + est + '</span>';
   if (CER.fase === 'intro') {
     L += '<div class="paso-t">🏆 ' + esc(TTL) + '</div><div class="mut">' + N + ' categorías · ' + P.personas.length + ' participantes</div>' +
+      (function () {
+        var ing = infoIngresos(P.personas);
+        return ing ? '<div class="con-big">' + ing.si + ' / ' + ing.total + '</div><div class="mut">ya entraron a la app</div>' +
+          '<div class="bar"><i style="width:' + (ing.total ? ing.si / ing.total * 100 : 0) + '%"></i></div>' +
+          (ing.faltan.length ? '<div class="mut sm" style="margin-top:8px">Faltan por entrar: ' + ing.faltan.map(function (p) { return esc(p.nombre); }).join(', ') + '</div>' : '<div style="margin-top:8px;color:var(--ok)">✓ Ya entraron todos</div>') : '';
+      })() +
       '<div class="hint">1) Toca <b>📺 Abrir pantalla del proyector</b>.<br>2) Arrastra esa ventana al proyector, da clic en ella y presiona <b>F</b> (pantalla completa).<br>3) Aquí, en tu laptop, controlas todo.</div>';
   } else if (CER.fase === 'fin') {
     L += '<div class="paso-t">¡Premiación terminada!</div>';
@@ -895,6 +935,12 @@ function pintarCer(animar) {
   }
   var tm = textoMain();
   if (tm) L += '<button class="btn con-main" id="con-main"' + (CER.ocupado ? ' disabled' : '') + '>' + esc(tm) + '</button><div class="mut sm center" style="margin-top:6px">Atajo: barra espaciadora</div>';
+  if ((CER.fase === 'votando' || CER.fase === 'listo') && !CER.ocupado) {
+    L += '<details style="margin-top:14px"><summary class="mut sm">✋ Plan B: elegir ganador a mano (aplausos / mano alzada)</summary>' +
+      '<select id="con-man"><option value="">— Elige al ganador —</option>' +
+      S.init.personas.slice().sort(byNombre).map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.nombre) + '</option>'; }).join('') +
+      '</select><button class="btn sec sm" id="con-man-ok" style="margin-top:8px">Revelar a esta persona</button></details>';
+  }
 
   // Columna derecha: cómo va (solo en la laptop)
   var R = '';
@@ -923,6 +969,15 @@ function pintarCer(animar) {
   $('con-proy').onclick = abrirProyector;
   $('con-x').onclick = cerrarCer;
   if ($('con-main')) $('con-main').onclick = cerMain;
+  if ($('con-man-ok')) $('con-man-ok').onclick = function () {
+    var id = $('con-man').value;
+    if (!id) return toast('Elige a una persona');
+    if (!confirm('¿Cerrar la votación y revelar a ' + nombre(id) + ' como ganador(a)?')) return;
+    var c = S.init.categorias[CER.i];
+    CER.ocupado = true;
+    var cierre = (S.prog && S.prog.activa === c.id) ? api('setActiva', { key: S.adminKey, categoria: '' }) : Promise.resolve();
+    cierre.then(function () { CER.lead = false; cerAnunciar(id, false); }).catch(cerFallo);
+  };
   if ($('con-azar')) $('con-azar').onclick = function () {
     cerAnunciar(CER.empatados[Math.floor(Math.random() * CER.empatados.length)], true);
   };
@@ -939,6 +994,10 @@ function emitir(animar) {
   var B = { fase: CER.fase, seq: ++CER.seq, anim: !!animar, lead: CER.lead, n: CER.i + 1, N: cats.length,
             url: location.href.split('#')[0], t: Date.now(), ttl: TTL, tema: TEMA };
   if (c) { B.cat = c.nombre; B.desc = c.descripcion || ''; }
+  if (CER.fase === 'intro') {
+    var ing = infoIngresos(P.personas);
+    if (ing) { B.ingSi = ing.si; B.ingTotal = ing.total; }
+  }
   if (CER.fase === 'votando') {
     B.total = P.personas.length;
     B.ya = P.personas.filter(function (p) { return p.votadas.indexOf(c.id) >= 0; }).length;
@@ -1083,7 +1142,8 @@ function pintarPantalla(B, inicial) {
   var h = '';
   switch (B.fase) {
     case 'intro':
-      h = '<div class="py-big">🎤</div><div class="py-sub">Saquen sus celulares y entren a votar</div>' +
+      h = (B.ingTotal ? '<div class="py-big">' + B.ingSi + ' / ' + B.ingTotal + '</div><div class="py-sub">ya entraron a la app</div>' :
+                        '<div class="py-big">🎤</div>') + '<div class="py-sub">Saquen sus celulares y entren a votar</div>' +
         (/^https?:/.test(B.url) ? '<div class="py-sub" style="color:var(--gold);margin-top:2vh">' + esc(B.url.replace(/^https?:\/\//, '')) + '</div>' : '');
       break;
     case 'votando':
@@ -1192,7 +1252,9 @@ var Demo = {
       case 'init':
         return { demo: true, estado: s.estado, activa: s.activa, categorias: s.categorias, titulo: s.titulo || '', tema: s.tema || '',
           personas: s.personas.map(function (p) { return { id: p.id, nombre: p.nombre }; }) };
-      case 'login': return { misVotos: s.votos[auth().id] || {} };
+      case 'login':
+        var yoD = auth(); s.ingresos = s.ingresos || {}; s.ingresos[yoD.id] = 1; this.save();
+        return { misVotos: s.votos[yoD.id] || {} };
       case 'votar':
         if (s.estado !== 'abierta') throw new Error('La votación está cerrada');
         if (d.categoria !== s.activa) throw new Error('Esta categoría ya no está abierta');
@@ -1203,7 +1265,7 @@ var Demo = {
         this.save(); return { ok: true };
       case 'progreso':
         return { estado: s.estado, activa: s.activa, ultima: s.ultima, revelados: s.revelados,
-          personas: s.personas.map(function (p) { return { id: p.id, nombre: p.nombre, votadas: Object.keys(s.votos[p.id] || {}) }; }) };
+          personas: s.personas.map(function (p) { return { id: p.id, nombre: p.nombre, ingreso: !!(s.ingresos && s.ingresos[p.id]), votadas: Object.keys(s.votos[p.id] || {}) }; }) };
       case 'admin':
         admin();
         var conteo = {};
